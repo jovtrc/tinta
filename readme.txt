@@ -20,14 +20,15 @@ Tinta turns a WordPress site into a private wiki for your team. Write docs, note
 * The block editor, with a focused set of blocks plus two of Tinta's own: Callout and Page link.
 * Saves as you type. One person edits a page at a time; others see who is editing.
 * Notes on blocks, with replies, @mentions and resolve.
-* Pinned and recent pages, emoji page icons, and ⌘K to find any page.
+* Pinned and recent pages, pages that administrators pin for everyone, emoji page icons, and ⌘K to find any page.
 * Two roles: Members read and write every page, Viewers only read.
+* Settings in one window: administrators invite people as Members or Viewers, and everyone edits their own name, email, password and color scheme.
 * Workspace mode (on by default): everyone lands in the workspace after logging in, and the site becomes private.
-* Follows each person's admin color scheme. Works on mobile, in right-to-left languages, and on multisite (each site has its own workspace).
+* Follows each person's admin color scheme. Works with a keyboard and screen readers, on mobile, in right-to-left languages, and on multisite (each site has its own workspace).
 
 = Privacy =
 
-Every page is private: only people with a Tinta role (and administrators) can read them, and nothing is ever public. Tinta stores everything in your own WordPress database and sends no data anywhere.
+Every page is private: only people with a Tinta role (and administrators) can read them, and nothing is ever public. Tinta stores everything in your own WordPress database and sends no data anywhere. Inviting someone from Settings sends them WordPress's own invitation email.
 
 Images and files you add to pages go to the media library, like any WordPress upload. Tinta keeps them out of the media library for people without a Tinta role, but, as with all WordPress uploads, anyone who has a file's link can open it.
 
@@ -47,7 +48,7 @@ To build them yourself:
 
 1. Install and activate Tinta.
 2. The setup wizard opens right away. It walks you through naming the workspace, choosing who new people are, adding sample pages, and workspace mode.
-3. Invite your team from **Users → Add New**, as Members or Viewers.
+3. Invite your team from **Settings → People** in the workspace, as Members or Viewers. To add someone who already has an account, give them the Member or Viewer role in **Users**.
 
 == Frequently Asked Questions ==
 
@@ -57,7 +58,7 @@ Administrators, Members and Viewers. Other roles, and logged-out visitors, can't
 
 = Do I have to make my whole site private? =
 
-No. Workspace mode, which makes the site private, is on when you install Tinta. Turn it off in the setup wizard or later in Workspace settings, and the rest of the site works as usual, with the workspace in the admin.
+No. Workspace mode, which makes the site private, is on when you install Tinta. Turn it off in the setup wizard or later in Settings, and the rest of the site works as usual, with the workspace in the admin.
 
 = What happens to the pages if I delete Tinta? =
 
@@ -73,6 +74,16 @@ They stay in your database. Deleting the plugin removes its roles, settings and 
 6. On a phone, the sidebar opens as a drawer.
 
 == Changelog ==
+
+= 0.2.0 =
+* Settings opens in one window, with tabs on the side: General, People and Profile. Members and Viewers see only Profile.
+* Invite people from Settings, as Members or Viewers. They get WordPress's own invitation email, or on multisite its signup and activation email.
+* Edit your name, email, password and admin color scheme from Settings. A new email address waits for its confirmation link, as on the profile screen.
+* Administrators pin pages for everyone. They show in "Pinned for everyone", above each person's own pins.
+* Better with a keyboard and screen readers: focus goes to a new page's title and to the first control of each dialog, comes back to where you were when a dialog or the drawer closes, and stays with the note you're working on. The emoji picker moves with the arrow keys.
+* "Admin tools" in the account menu is now "WP Admin", and the account button's name starts with the name and role it shows.
+* Ready for WordPress 7.2: in Tinta Light, the toolbar icons on phones are no longer light grey on the light toolbar.
+* The Notes panel's "Open" tab and the Page link's "Open" are separate strings, so translations can tell them apart.
 
 = 0.1.1 =
 * Tinta's logo in the admin menu and the setup wizard. The Workspace menu item now sits after WordPress's own items.
