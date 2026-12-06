@@ -48,6 +48,33 @@ final class Roles {
 	);
 
 	/**
+	 * Translates the role names wherever WordPress shows them.
+	 */
+	public function register(): void {
+		add_filter( 'gettext_with_context_default', array( $this, 'translate_name' ), 10, 3 );
+	}
+
+	/**
+	 * Core translates role names with its own text domain, which has no Member or
+	 * Viewer, so they fall back to Tinta's. Core's translations always win.
+	 *
+	 * @param string $translation Core's translation.
+	 * @param string $text        Text to translate.
+	 * @param string $context     Context.
+	 */
+	public function translate_name( string $translation, string $text, string $context ): string {
+		if ( 'User role' !== $context || $translation !== $text ) {
+			return $translation;
+		}
+
+		return match ( $text ) {
+			'Member' => __( 'Member', 'tinta' ),
+			'Viewer' => __( 'Viewer', 'tinta' ),
+			default  => $translation,
+		};
+	}
+
+	/**
 	 * Adds the roles and grants administrators every Tinta capability.
 	 *
 	 * Adding caps one by one also updates roles created by an older version.

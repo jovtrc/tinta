@@ -53,7 +53,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Docs\Last_Editor` | `includes/docs/class-last-editor.php` | Records `_edit_last` on title, content or icon changes (core sets it only on classic screens); `last_editor` REST field |
 | `Tinta\Docs\Revisions` | `includes/docs/class-revisions.php` | Revision snapshots (one per author per 10 min), 10 kept |
 | `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Tree skeleton query, cache and invalidation |
-| `Tinta\Roles\Roles` | `includes/roles/class-roles.php` | Member and Viewer roles, caps |
+| `Tinta\Roles\Roles` | `includes/roles/class-roles.php` | Member and Viewer roles, caps; their names in the site's language wherever WordPress shows role names |
 | `Tinta\Workspace\Screen` | `includes/workspace/class-screen.php` | Workspace screen: block-editor setup, preloads, assets (§2); page edit/preview links and core's page screens lead to it |
 | `Tinta\Workspace\Settings` | `includes/workspace/class-settings.php` | `tinta_settings` (workspace mode, revisions, setup done, pages pinned for everyone) and core's `default_role` in `wp/v2/settings` |
 | `Tinta\Workspace\Color_Scheme` | `includes/workspace/class-color-scheme.php` | Registers Tinta Light; gives it to people who join in workspace mode |

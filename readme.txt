@@ -84,6 +84,7 @@ They stay in your database. Deleting the plugin removes its roles, settings and 
 * "Admin tools" in the account menu is now "WP Admin", and the account button's name starts with the name and role it shows.
 * Ready for WordPress 7.2: in Tinta Light, the toolbar icons on phones are no longer light grey on the light toolbar.
 * The Notes panel's "Open" tab and the Page link's "Open" are separate strings, so translations can tell them apart.
+* Member and Viewer show in the site's language wherever WordPress names roles, as on the Users screen.
 
 = 0.1.1 =
 * Tinta's logo in the admin menu and the setup wizard. The Workspace menu item now sits after WordPress's own items.

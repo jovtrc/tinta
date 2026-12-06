@@ -22,6 +22,7 @@ final class Plugin {
 
 		( new Setup\Installer() )->register();
 		( new Setup\Setup_Redirect() )->register();
+		( new Roles\Roles() )->register();
 		( new Docs\Post_Type( $tree ) )->register();
 		( new Docs\Private_Status() )->register();
 		( new Docs\Revisions() )->register();
