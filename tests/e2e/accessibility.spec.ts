@@ -67,11 +67,8 @@ async function expectAccessible( page: Page, include: string[] ) {
 }
 
 test.describe( 'Accessibility', () => {
-	test.beforeAll( async ( { requestUtils } ) => {
-		await setSetupDone( requestUtils, true );
-	} );
-
 	test.beforeEach( async ( { requestUtils } ) => {
+		await setSetupDone( requestUtils, true );
 		await deleteAllPages( requestUtils );
 		await requestUtils.deleteAllUsers();
 	} );

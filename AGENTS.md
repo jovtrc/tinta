@@ -19,7 +19,7 @@ pnpm build                                   # pnpm start to watch
 composer run phpcs && composer run phpstan   # composer run phpcbf fixes formatting
 pnpm typecheck && pnpm lint:js && pnpm lint:css
 pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm wp-env:test stop
-pnpm test:e2e                                # Playwright on Playground (port 9400); --project=chromium for one browser
+pnpm test:e2e --project=chromium             # Playwright on Playground (port 9400); without --project, Firefox and WebKit too
 pnpm screenshots                             # retakes .wordpress-org/screenshot-*.png
 ```
 

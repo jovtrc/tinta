@@ -13,11 +13,11 @@ import {
 	sidebarLink,
 } from './utils';
 
-test.describe( 'Keyboard', () => {
-	test.beforeAll( async ( { requestUtils } ) => {
-		await setSetupDone( requestUtils, true );
-	} );
+test.beforeEach( async ( { requestUtils } ) => {
+	await setSetupDone( requestUtils, true );
+} );
 
+test.describe( 'Keyboard', () => {
 	test.beforeEach( async ( { requestUtils } ) => {
 		await deleteAllPages( requestUtils );
 	} );
@@ -269,10 +269,6 @@ test.describe( 'Keyboard in the setup wizard', () => {
 	test.beforeEach( async ( { requestUtils } ) => {
 		await deleteAllPages( requestUtils );
 		await setSetupDone( requestUtils, false );
-	} );
-
-	test.afterEach( async ( { requestUtils } ) => {
-		await setSetupDone( requestUtils, true );
 	} );
 
 	test( 'moves focus to each step', async ( { admin, page } ) => {

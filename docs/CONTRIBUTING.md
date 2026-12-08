@@ -33,10 +33,10 @@ Run these before opening a pull request:
 composer run phpcs && composer run phpstan     # composer run phpcbf fixes formatting
 pnpm typecheck && pnpm lint:js && pnpm lint:css
 pnpm wp-env:test start && pnpm test:php && pnpm test:php:multisite && pnpm wp-env:test stop
-pnpm test:e2e                                  # Playwright on WordPress Playground; --project=firefox or webkit for one browser
+pnpm test:e2e --project=chromium               # Playwright on WordPress Playground; without --project, Firefox and WebKit too
 ```
 
-The PHP tests run on their own wp-env site (port 8889), because WordPress's test suite wipes the database it runs on. The e2e tests start Playground themselves, with no Docker. CI runs everything except the e2e tests on each pull request; the e2e tests run on releases and every week.
+The PHP tests run on their own wp-env site (port 8889), because WordPress's test suite wipes the database it runs on. The e2e tests start Playground themselves, with no Docker. CI runs everything except the e2e tests on each pull request; the e2e tests run on releases (in Chromium) and every week (in all three browsers).
 
 `pnpm screenshots` retakes the wordpress.org screenshots in `.wordpress-org/`.
 

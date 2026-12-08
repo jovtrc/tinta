@@ -1,4 +1,5 @@
-# Releases. Pushing a version tag (v0.1.0) runs CI, publishes a GitHub release
+# Releases. Pushing a version tag (v0.1.0) runs CI (e2e in Chrome; the weekly
+# run covers Firefox and Safari's engine), publishes a GitHub release
 # with the plugin zip and that version's changelog entry from readme.txt, then
 # deploys that zip to wordpress.org (wordpress-org.yml). Run by hand on a
 # branch, it builds the zip as a workflow artifact instead, to try a release
@@ -17,8 +18,6 @@ jobs:
   ci:
     name: CI
     uses: ./.github/workflows/ci.yml
-    with:
-      all-browsers: true
 
   release:
     name: Release

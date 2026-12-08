@@ -22,7 +22,7 @@ import {
  * The setup wizard opens on an administrator's first visit; tests other than
  * its own start with setup done.
  */
-test.beforeAll( async ( { requestUtils } ) => {
+test.beforeEach( async ( { requestUtils } ) => {
 	await setSetupDone( requestUtils, true );
 } );
 
@@ -1351,7 +1351,6 @@ test.describe( 'Setup', () => {
 	} );
 
 	test.afterEach( async ( { requestUtils } ) => {
-		await setSetupDone( requestUtils, true );
 		await requestUtils.rest( {
 			method: 'POST',
 			path: '/wp/v2/settings',
