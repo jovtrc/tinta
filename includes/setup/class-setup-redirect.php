@@ -22,14 +22,17 @@ final class Setup_Redirect {
 	public const FLAG = 'tinta_setup_redirect';
 
 	/**
-	 * Remembers who activated the plugin (activation hook).
+	 * Remembers who activated the plugin (activation hook). Not in WP-CLI, which
+	 * signs in as an administrator to activate several plugins: the redirect would
+	 * end its next command.
 	 *
 	 * @param bool $network_wide Whether the plugin was network activated.
 	 */
 	public static function flag( bool $network_wide = false ): void {
 		$user_id = get_current_user_id();
+		$is_cli  = defined( 'WP_CLI' ) && WP_CLI;
 
-		if ( $user_id && ! $network_wide ) {
+		if ( $user_id && ! $network_wide && ! $is_cli ) {
 			set_transient( self::FLAG, $user_id, MINUTE_IN_SECONDS );
 		}
 	}
