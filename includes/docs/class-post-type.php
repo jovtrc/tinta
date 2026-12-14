@@ -81,6 +81,15 @@ final class Post_Type {
 	}
 
 	/**
+	 * Whether an ID is a page in the tree, not in the trash.
+	 *
+	 * @param int $page_id Page ID.
+	 */
+	public static function is_page( int $page_id ): bool {
+		return $page_id && self::NAME === get_post_type( $page_id ) && 'private' === get_post_status( $page_id );
+	}
+
+	/**
 	 * Why a page can't go under a parent: the parent isn't a page in the tree,
 	 * the page would be inside itself, or it would sit past the deepest level.
 	 *
@@ -88,7 +97,7 @@ final class Post_Type {
 	 * @param int $parent_id Parent ID.
 	 */
 	public function parent_error( int $page_id, int $parent_id ): ?WP_Error {
-		if ( self::NAME !== get_post_type( $parent_id ) || 'private' !== get_post_status( $parent_id ) ) {
+		if ( ! self::is_page( $parent_id ) ) {
 			return new WP_Error( 'tinta_invalid_parent', __( 'A page can only go under another page.', 'tinta' ), array( 'status' => 400 ) );
 		}
 

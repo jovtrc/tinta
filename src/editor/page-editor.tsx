@@ -29,6 +29,7 @@ import { ClickBelowToWrite } from './click-below-to-write';
 import { ContinuousSave } from './continuous-save';
 import { EditorHeader } from './editor-header';
 import { LockModal } from './lock-modal';
+import { OutsideChanges } from './outside-changes';
 import { PageHeader } from './page-header';
 import { PageSync } from './page-sync';
 import type { PageLock } from './use-page-access';
@@ -102,6 +103,7 @@ export function PageEditor( { page, lock }: PageEditorProps ) {
 			<ShortcutsRegister />
 			<EditorKeyboardShortcuts />
 			<ContinuousSave pageId={ page.id } />
+			<OutsideChanges pageId={ page.id } />
 			<UnsavedChangesWarning />
 			<PageSync pageId={ page.id } />
 			<LockModal />

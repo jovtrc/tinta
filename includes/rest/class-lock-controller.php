@@ -7,6 +7,7 @@
 
 namespace Tinta\Rest;
 
+use Tinta\Docs\Page_Pulse;
 use Tinta\Docs\Post_Type;
 use WP_Error;
 use WP_REST_Controller;
@@ -116,6 +117,7 @@ final class Lock_Controller extends WP_REST_Controller {
 				'isLocked'       => (bool) $holder,
 				'user'           => $holder ? $this->user_details( $holder ) : null,
 				'activePostLock' => $lock ? implode( ':', $lock ) : null,
+				'modified'       => Page_Pulse::modified( $page_id ),
 				'postLockUtils'  => array(
 					'nonce'       => wp_create_nonce( 'lock-post_' . $page_id ),
 					'unlockNonce' => wp_create_nonce( 'update-post_' . $page_id ),
@@ -166,6 +168,11 @@ final class Lock_Controller extends WP_REST_Controller {
 					'activePostLock' => array(
 						'description' => __( 'The lock taken, as "time:user".', 'tinta' ),
 						'type'        => array( 'string', 'null' ),
+					),
+					'modified'       => array(
+						'description' => __( 'When the page last changed (GMT), so the editor loads a newer version than the one it has.', 'tinta' ),
+						'type'        => 'string',
+						'format'      => 'date-time',
 					),
 					'postLockUtils'  => array(
 						'description' => __( 'Nonces and URL the editor uses to refresh, take over and release the lock.', 'tinta' ),

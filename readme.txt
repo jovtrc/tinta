@@ -22,6 +22,7 @@ Tinta turns a WordPress site into a private wiki for your team. Write docs, note
 * Notes on blocks, with replies, @mentions and resolve.
 * Pinned and recent pages, pages that administrators pin for everyone, emoji page icons, and ⌘K to find any page.
 * Markdown in and out: import `.md` files or a `.zip` of them as pages, and export a page with its subpages.
+* Works with AI clients: with the MCP Adapter plugin, an AI assistant can find, read and write pages as you, with your permissions.
 * Two roles: Members read and write every page, Viewers only read.
 * Settings in one window: administrators invite people as Members or Viewers, and everyone edits their own name, email, password and color scheme.
 * Workspace mode (on by default): everyone lands in the workspace after logging in, and the site becomes private.
@@ -30,6 +31,8 @@ Tinta turns a WordPress site into a private wiki for your team. Write docs, note
 = Privacy =
 
 Every page is private: only people with a Tinta role (and administrators) can read them, and nothing is ever public. Tinta stores everything in your own WordPress database and sends no data anywhere. Inviting someone from Settings sends them WordPress's own invitation email.
+
+AI clients get in only if an administrator installs the MCP Adapter plugin and someone connects a client with their own account. From then on, that client reads the pages it asks for, and what happens to them there is up to the service it belongs to.
 
 Images and files you add to pages go to the media library, like any WordPress upload. Tinta keeps them out of the media library for people without a Tinta role, but, as with all WordPress uploads, anyone who has a file's link can open it.
 
@@ -64,6 +67,10 @@ No. Workspace mode, which makes the site private, is on when you install Tinta. 
 = Can I bring pages from another tool, or take them out? =
 
 Yes, as Markdown. **Import here…** in a page's menu, or the import button beside **Pages**, turns `.md` files into pages; in a `.zip`, folders become pages with subpages, and links between files become links between pages. **Export as Markdown** in a page's menu downloads the page, with its subpages in a `.zip`. Images aren't copied: pages link to them where they are.
+
+= Can an AI assistant use the wiki? =
+
+Yes. Tinta registers abilities with WordPress to list, find, read, create, add to, change and move pages, in Markdown. Install the [MCP Adapter](https://wordpress.org/plugins/mcp-adapter/) plugin and connect any client that speaks MCP, following the plugin's instructions. The client works as the person it signs in as: a Viewer's only reads, a Member's also writes. It can't delete pages or change one that someone else is editing, and the version before each change stays in the page's revisions.
 
 = What happens to the pages if I delete Tinta? =
 

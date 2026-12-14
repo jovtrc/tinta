@@ -99,6 +99,19 @@ final class Tree_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A subtree is a page and everything inside it, at any level.
+	 */
+	public function test_lists_a_subtree(): void {
+		$page_id    = $this->create_page( 'Handbook' );
+		$child      = $this->create_page( 'People', array( 'post_parent' => $page_id ) );
+		$grandchild = $this->create_page( 'Holidays', array( 'post_parent' => $child ) );
+		$this->create_page( 'Roadmap' );
+
+		$this->assertSame( array( $page_id, $child, $grandchild ), $this->tree->subtree( $page_id ) );
+		$this->assertSame( array( $grandchild ), $this->tree->subtree( $grandchild ) );
+	}
+
+	/**
 	 * Saving only the content leaves the tree alone.
 	 */
 	public function test_content_saves_keep_the_generation(): void {

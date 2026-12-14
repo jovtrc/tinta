@@ -73,6 +73,35 @@ final class Tree {
 	}
 
 	/**
+	 * IDs of a page and everything inside it.
+	 *
+	 * @param int $page_id Page ID.
+	 * @return int[]
+	 */
+	public function subtree( int $page_id ): array {
+		$ids   = array();
+		$queue = array( $page_id );
+
+		while ( $queue ) {
+			$id = array_shift( $queue );
+
+			if ( in_array( $id, $ids, true ) ) {
+				continue;
+			}
+
+			$ids[] = $id;
+
+			foreach ( $this->pages() as $page ) {
+				if ( $page['parent'] === $id ) {
+					$queue[] = $page['id'];
+				}
+			}
+		}
+
+		return $ids;
+	}
+
+	/**
 	 * Number of levels a page's subtree spans, 1 for a page without subpages.
 	 *
 	 * @param int $page_id Page ID; 0 counts as a page without subpages.

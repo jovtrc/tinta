@@ -40,7 +40,7 @@ final class Mover {
 			return new WP_Error( 'rest_post_invalid_id', __( 'Invalid page or parent.', 'tinta' ), array( 'status' => 404 ) );
 		}
 
-		$subtree = $this->subtree( $page_id, $pages );
+		$subtree = $this->tree->subtree( $page_id );
 
 		if ( in_array( $parent_id, $subtree, true ) || $this->is_inside( $parent_id, $page_id ) ) {
 			return new WP_Error( 'tinta_move_cycle', __( 'A page can’t go inside itself.', 'tinta' ), array( 'status' => 400 ) );
@@ -107,36 +107,6 @@ final class Mover {
 		clean_post_cache( $page_id );
 
 		return in_array( $ancestor_id, get_post_ancestors( $page_id ), true );
-	}
-
-	/**
-	 * A page and all its descendants.
-	 *
-	 * @param int                            $page_id Page ID.
-	 * @param array<int, array{parent: int}> $pages   Tree pages by ID.
-	 * @return int[]
-	 */
-	private function subtree( int $page_id, array $pages ): array {
-		$ids   = array();
-		$queue = array( $page_id );
-
-		while ( $queue ) {
-			$id = array_shift( $queue );
-
-			if ( in_array( $id, $ids, true ) ) {
-				continue;
-			}
-
-			$ids[] = $id;
-
-			foreach ( $pages as $child_id => $page ) {
-				if ( $page['parent'] === $id ) {
-					$queue[] = $child_id;
-				}
-			}
-		}
-
-		return $ids;
 	}
 
 	/**

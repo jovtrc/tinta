@@ -99,7 +99,7 @@ final class Pages {
 	 *
 	 * @param int $page_id Page ID.
 	 */
-	private function lock_error( int $page_id ): ?WP_Error {
+	public function lock_error( int $page_id ): ?WP_Error {
 		require_once ABSPATH . 'wp-admin/includes/post.php';
 
 		$holder = get_userdata( (int) wp_check_post_lock( $page_id ) );

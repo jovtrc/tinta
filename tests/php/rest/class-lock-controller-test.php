@@ -54,6 +54,7 @@ final class Lock_Controller_Test extends WP_UnitTestCase {
 		$this->assertStringEndsWith( ':' . $member, $data['activePostLock'] );
 		$this->assertFalse( wp_check_post_lock( $this->page_id ) );
 		$this->assertArrayHasKey( 'nonce', $data['postLockUtils'] );
+		$this->assertSame( mysql_to_rfc3339( get_post( $this->page_id )->post_modified_gmt ), $data['modified'] );
 	}
 
 	/**

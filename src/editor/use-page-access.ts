@@ -3,12 +3,16 @@
  * The lock request doubles as the permission check: users who can't edit get a 403.
  */
 import apiFetch from '@wordpress/api-fetch';
+import { useRegistry } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
+
+import { loadOutsideChanges } from './outside-changes';
 
 export interface PageLock {
 	isLocked: boolean;
 	user?: { name: string; avatar: string } | null;
 	activePostLock?: string | null;
+	modified?: string;
 	postLockUtils?: { nonce: string; unlockNonce: string; ajaxUrl: string };
 }
 
@@ -19,10 +23,13 @@ export type PageAccess =
 
 /**
  * Takes the page's lock while the page is open and releases it on leaving.
+ * Editing starts from the latest version: the lock's answer says when the page
+ * last changed, and nobody else changes it from then on.
  *
  * @param pageId Page ID.
  */
 export function usePageAccess( pageId: number ): PageAccess {
+	const registry = useRegistry();
 	const [ access, setAccess ] = useState< PageAccess >( { mode: 'loading' } );
 
 	useEffect( () => {
@@ -30,7 +37,13 @@ export function usePageAccess( pageId: number ): PageAccess {
 		let isOpen = true;
 
 		apiFetch< PageLock >( { path, method: 'POST' } )
-			.then( ( lock ) => isOpen && setAccess( { mode: 'edit', lock } ) )
+			.then( async ( lock ) => {
+				await loadOutsideChanges( registry, pageId, lock.modified );
+
+				if ( isOpen ) {
+					setAccess( { mode: 'edit', lock } );
+				}
+			} )
 			.catch( ( error ) => {
 				if ( isOpen ) {
 					setAccess(
@@ -45,7 +58,7 @@ export function usePageAccess( pageId: number ): PageAccess {
 			isOpen = false;
 			apiFetch( { path, method: 'DELETE' } ).catch( () => undefined );
 		};
-	}, [ pageId ] );
+	}, [ pageId, registry ] );
 
 	return access;
 }

@@ -48,6 +48,8 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Setup\Wizard` | `includes/setup/class-wizard.php` | Wizard state, sample content |
 | `Tinta\Docs\Post_Type` | `includes/docs/class-post-type.php` | CPT, `_tinta_icon` meta, depth check, revisions cap |
 | `Tinta\Docs\Pages` | `includes/docs/class-pages.php` | Creates and changes pages outside the editor (imports, abilities), with the workspace's rules: private, last among siblings, depth, locks; keeps the versions before and after in revisions |
+| `Tinta\Docs\Finder` | `includes/docs/class-finder.php` | Finds pages by text, by the page they're in and by when they changed |
+| `Tinta\Docs\Page_Pulse` | `includes/docs/class-page-pulse.php` | When the open page last changed, over Heartbeat |
 | `Tinta\Docs\Private_Status` | `includes/docs/class-private-status.php` | Every page `private`; no "Private:" title prefix; trash restores to `private` |
 | `Tinta\Docs\Subtree_Trash` | `includes/docs/class-subtree-trash.php` | Cascade trash (`_tinta_trashed_with`), restore and delete; only admins delete for good |
 | `Tinta\Rest\Restore_Controller` | `includes/rest/class-restore-controller.php` | `POST tinta/v1/docs/{id}/restore` |
@@ -80,6 +82,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Transfer\Exporter`, `Importer` | `includes/transfer/` | A page and its subpages as Markdown files in folders, and files as pages (below) |
 | `Tinta\Transfer\Markdown_File`, `Archive` | `includes/transfer/` | A page's file (icon and title as a heading, then content; reads front matter too), and zips, read in memory |
 | `Tinta\Rest\Export_Controller`, `Import_Controller` | `includes/rest/` | `GET tinta/v1/docs/{id}/export`, `POST tinta/v1/import` |
+| `Tinta\Abilities\Registry`, `Read_Abilities`, `Write_Abilities`, `Page_Data` | `includes/abilities/` | Abilities AI clients use to read and write pages, and how they describe a page (§5) |
 | `Tinta\Cache\Cache` | `includes/cache/class-cache.php` | Object cache, or transients as fallback |
 | `Tinta\Cache\Tree_Pulse` | `includes/cache/class-tree-pulse.php` | Tree generation over Heartbeat |
 | `Tinta\Sharing\Share` (0.5) | `includes/sharing/class-share.php` | Share/unshare a subtree; inherit on create and move |
@@ -148,6 +151,7 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 
 ### Freshness across users
 - Heartbeat (`heartbeat_received`) returns `tinta_tree_generation` when the workspace sends `tinta_tree`; the client listens through `wp.hooks` (`heartbeat.send` / `heartbeat.tick`) and refetches the tree only when the number changed. The workspace screen ticks every 15 s (WordPress slows background tabs down). Cost per tick: reading one autoloaded option.
+- The open page: `Page_Pulse` sends when it last changed (`tinta_page`), and the lock's answer has the same date. When the server's version is newer than the one in core-data and nothing waits to be saved, the editor loads it (`loadOutsideChanges()`): on opening a page, before it can be edited, and on each tick, for what an AI client changes under the same person's lock. With edits waiting, the person's version wins; the client's stays in revisions.
 - No ETags. Core already sends no-cache headers on REST responses for signed-in users (`rest_send_nocache_headers`).
 
 ### Storage conventions
@@ -191,6 +195,25 @@ Nesting: `rest_pre_insert_tinta_doc` refuses a parent that isn't a page or sits 
 
 - Plain `WP_REST_Controller` subclasses with full schemas, `args` validation and a `permission_callback`. No route-builder framework — three or four routes don't need one.
 - Subtree trash is a hook (`trashed_post`), so core's DELETE does it.
+
+### Abilities (decided 2026-12-14)
+WordPress's Abilities API (`wp_register_ability()`) describes what a plugin can do; the [MCP Adapter](https://wordpress.org/plugins/mcp-adapter/) plugin offers those abilities to AI clients. Tinta registers abilities and nothing else: no MCP server, keys or settings of its own.
+
+| Ability | Does | Who |
+|---|---|---|
+| `tinta/get-tree` | Every page in tree order, and the pages pinned for everyone | Viewers, Members, administrators |
+| `tinta/find-pages` | Pages by text, place and date, with path and excerpt | Viewers, Members, administrators |
+| `tinta/get-page` | A page as Markdown (or blocks), its place, subpages and, for people who can edit it, open notes | Viewers, Members, administrators |
+| `tinta/create-page` | A new page from Markdown | Members, administrators |
+| `tinta/append-to-page` | Markdown at the end of a page | Members, administrators |
+| `tinta/update-page` | Replaces title, icon or content; content goes through `Merger` | Members, administrators |
+| `tinta/move-page` | A page to another place | Members, administrators |
+
+- They run as the person the client is signed in as, with the same capabilities, locks and depth limit as the editor: they call the classes the REST routes use. None deletes pages.
+- `meta.public` opens them to REST (`wp-abilities/v1`) and to the MCP Adapter. `required_capabilities` is WordPress 7.2's, so it's left out on 7.1; the permission callbacks check everything on both.
+- `update-page` is idempotent but doesn't say so: core's run route takes abilities that are destructive and idempotent as `DELETE`, with the input in the URL, too short for a page.
+- The adapter passes on an error's message, not its code, so messages say what's wrong on their own.
+- `tinta_doc` doesn't opt in to core's own content abilities (`show_in_abilities`, 7.2): they don't search text, return Markdown or know the tree, and the ones that write would skip locks.
 
 ## 6. Frontend (TypeScript)
 
