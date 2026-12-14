@@ -1,6 +1,6 @@
 # Tinta — Technical Architecture
 
-> Last reviewed 2026-11-17.
+> Last reviewed 2026-12-14.
 
 ## 1. Topology
 
@@ -72,6 +72,10 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Rest\Profile_Fields` | `includes/rest/class-profile-fields.php` | Core's `admin_color` user meta in REST (edit context), and the `tinta_email_change` field: a new email waits for core's confirmation (`send_confirmation_on_profile_email()`, which reads `$_POST`) |
 | `Tinta\Blocks\Allowlist` | `includes/blocks/class-allowlist.php` | `allowed_block_types_all` for `tinta_doc` |
 | `Tinta\Blocks\Registry` | `includes/blocks/class-registry.php` | Registers blocks from the build manifest |
+| `Tinta\Markdown\Converter` | `includes/markdown/class-converter.php` | A page's blocks to Markdown and back (below) |
+| `Tinta\Markdown\Block_Reader`, `Inline_Reader`, `Block_Factory` | `includes/markdown/` | Markdown to blocks: document structure, text inside blocks, and the exact markup the editor saves for each block |
+| `Tinta\Markdown\Block_Writer`, `Inline_Writer` | `includes/markdown/` | Blocks to Markdown |
+| `Tinta\Markdown\Merger` | `includes/markdown/class-merger.php` | Edited Markdown over an existing page: blocks that say the same stay as they were, edited ones keep their notes |
 | `Tinta\Cache\Cache` | `includes/cache/class-cache.php` | Object cache, or transients as fallback |
 | `Tinta\Cache\Tree_Pulse` | `includes/cache/class-tree-pulse.php` | Tree generation over Heartbeat |
 | `Tinta\Sharing\Share` (0.5) | `includes/sharing/class-share.php` | Share/unshare a subtree; inherit on create and move |
@@ -98,6 +102,13 @@ No custom tables.
 | option | `tinta_version` | Upgrade routines |
 | core options | `blogname`, `site_icon` | Workspace name and icon |
 | cache / transient | `tinta_tree` | Tree skeleton |
+
+### Markdown (decided 2026-12-14)
+WordPress has no converter on the server, in either direction, so Tinta has its own, without dependencies: it has to write the markup the editor saves, down to the class names, or blocks open as invalid.
+- Reads CommonMark plus GitHub's tables, task lists, strikethrough, bare links and alerts. It follows the spec's examples except where blocks differ: list items hold only text and lists, so anything else in one goes below it and the numbering goes on; an image's title is its caption; comments are dropped; a tag that isn't a text format is text (`List<String>`).
+- What each block becomes: callouts are alerts (`> [!TIP]`, with the emoji after the marker when it isn't a default one), a page link is a paragraph with only a link to the page, toggles are `<details>` with Markdown inside, tasks are ☐ and ☑ at the start of a list item, a code block's language is its `language-…` class. Blocks without a Markdown form (columns, gallery, file, video, embed) are written as their own markup and read back unchanged.
+- Lost in Markdown: colors, alignment, image sizes, links' "open in new tab" and empty blocks. `Merger` keeps them when a page is edited as Markdown, for blocks whose text didn't change; an edited block keeps its `metadata`, so its notes stay attached. It compares the two versions with core's `Text_Diff`.
+- Markdown comes from anywhere, so the result always goes through `wp_kses_post()`, even for users with `unfiltered_html`.
 
 ### Privacy: every page is `private` (decided 2026-11-02)
 Core only lets users with `read_private_tinta_docs` read a private post — in REST, queries, the front end, feeds and search — so WordPress does the gatekeeping. Tinta handles the edges:
