@@ -18,12 +18,15 @@ final class Plugin {
 	 * Registers the hooks of every module.
 	 */
 	public static function boot(): void {
-		$tree = new Docs\Tree( new Cache\Cache() );
+		$tree      = new Docs\Tree( new Cache\Cache() );
+		$post_type = new Docs\Post_Type( $tree );
+		$pages     = new Docs\Pages( $tree, $post_type );
+		$converter = new Markdown\Converter();
 
 		( new Setup\Installer() )->register();
 		( new Setup\Setup_Redirect() )->register();
 		( new Roles\Roles() )->register();
-		( new Docs\Post_Type( $tree ) )->register();
+		$post_type->register();
 		( new Docs\Private_Status() )->register();
 		( new Docs\Revisions() )->register();
 		( new Docs\Subtree_Trash() )->register();
@@ -37,6 +40,8 @@ final class Plugin {
 		( new Rest\Lock_Controller() )->register();
 		( new Rest\Restore_Controller() )->register();
 		( new Rest\Move_Controller( new Docs\Mover( $tree ) ) )->register();
+		( new Rest\Export_Controller( new Transfer\Exporter( $tree, $converter ) ) )->register();
+		( new Rest\Import_Controller( new Transfer\Importer( $pages, $converter ) ) )->register();
 		( new Rest\User_Prefs_Field() )->register();
 		( new Rest\Profile_Fields() )->register();
 		( new Rest\People_Controller() )->register();

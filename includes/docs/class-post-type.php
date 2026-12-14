@@ -87,7 +87,7 @@ final class Post_Type {
 	 * @param int $page_id   Page ID; 0 for a new page.
 	 * @param int $parent_id Parent ID.
 	 */
-	private function parent_error( int $page_id, int $parent_id ): ?WP_Error {
+	public function parent_error( int $page_id, int $parent_id ): ?WP_Error {
 		if ( self::NAME !== get_post_type( $parent_id ) || 'private' !== get_post_status( $parent_id ) ) {
 			return new WP_Error( 'tinta_invalid_parent', __( 'A page can only go under another page.', 'tinta' ), array( 'status' => 400 ) );
 		}

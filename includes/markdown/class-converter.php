@@ -37,10 +37,18 @@ final class Converter {
 	private Merger $merger;
 
 	/**
+	 * Text inside blocks, to Markdown.
+	 *
+	 * @var Inline_Writer
+	 */
+	private Inline_Writer $inline;
+
+	/**
 	 * Sets up both directions.
 	 */
 	public function __construct() {
-		$this->writer = new Block_Writer( new Inline_Writer( new Inline_Reader() ) );
+		$this->inline = new Inline_Writer( new Inline_Reader() );
+		$this->writer = new Block_Writer( $this->inline );
 		$this->reader = new Block_Reader( new Inline_Reader() );
 		$this->merger = new Merger( $this->writer );
 	}
@@ -61,7 +69,7 @@ final class Converter {
 	 * @param string $markdown Markdown.
 	 */
 	public function to_blocks( string $markdown ): string {
-		return wp_kses_post( serialize_blocks( $this->reader->read( wp_scrub_utf8( $markdown ) ) ) );
+		return wp_kses_post( self::serialize( $this->reader->read( wp_scrub_utf8( $markdown ) ) ) );
 	}
 
 	/**
@@ -71,7 +79,35 @@ final class Converter {
 	 * @param string $markdown New Markdown for the whole page.
 	 */
 	public function merge( string $content, string $markdown ): string {
-		return serialize_blocks( $this->merger->merge( self::parse( $content ), self::parse( $this->to_blocks( $markdown ) ) ) );
+		return self::serialize( $this->merger->merge( self::parse( $content ), self::parse( $this->to_blocks( $markdown ) ) ) );
+	}
+
+	/**
+	 * Plain text, like a page's title, as Markdown.
+	 *
+	 * @param string $text Text.
+	 */
+	public function text_to_markdown( string $text ): string {
+		return $this->inline->write( esc_html( $text ) );
+	}
+
+	/**
+	 * Markdown of one line as plain text, without its formats.
+	 *
+	 * @param string $markdown Markdown.
+	 */
+	public function to_text( string $markdown ): string {
+		return html_entity_decode( wp_strip_all_tags( ( new Inline_Reader() )->read( $markdown ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+	}
+
+	/**
+	 * Markup of blocks, a blank line apart like the editor saves them, so
+	 * revisions compare line by line.
+	 *
+	 * @param array<int, array<string, mixed>> $blocks Blocks.
+	 */
+	private static function serialize( array $blocks ): string {
+		return implode( "\n\n", array_map( 'serialize_block', $blocks ) );
 	}
 
 	/**

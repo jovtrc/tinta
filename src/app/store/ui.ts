@@ -8,6 +8,7 @@ import { createReduxStore, register } from '@wordpress/data';
 import type { PageList } from '../sidebar/use-order-moves';
 
 export type DialogName =
+	| 'import'
 	| 'move'
 	| 'move-to-trash'
 	| 'profile'

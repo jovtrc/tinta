@@ -1,6 +1,6 @@
 /**
  * ⌘K commands in core's command palette: find a page by title, create a page
- * or a subpage, pin the open page, open the trash or settings, and show or
+ * or a subpage, import and export, pin the open page, open the trash or settings, and show or
  * hide the sidebar. In workspace mode the palette keeps only these: core's
  * commands lead to admin screens and editor panels workspace mode hides.
  */
@@ -15,12 +15,14 @@ import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
 import {
 	cog,
+	download,
 	drawerLeft,
 	page as pageIcon,
 	plus,
 	starEmpty,
 	starFilled,
 	trash,
+	upload,
 } from '@wordpress/icons';
 
 import { config, MAX_DEPTH } from './config';
@@ -30,6 +32,7 @@ import { store as prefsStore } from './store/prefs';
 import { store as uiStore } from './store/ui';
 import { ancestorsOf, levelOf } from './tree-utils';
 import { useCreatePage } from './use-create-page';
+import { useExportPage } from './use-export-page';
 import { navigateTo } from './use-page-route';
 
 const MAX_RESULTS = 10;
@@ -51,6 +54,7 @@ export function WorkspaceCommands( {
 	onOpen,
 }: WorkspaceCommandsProps ) {
 	const createPage = useCreatePage( onOpen );
+	const exportPage = useExportPage();
 	const sidebar = useSidebar();
 	useOnlyTintaCommands( config.workspaceMode );
 	const { openDialog } = useDispatch( uiStore );
@@ -100,6 +104,28 @@ export function WorkspaceCommands( {
 		callback: ( { close } ) => {
 			close();
 			togglePin( currentId );
+		},
+	} );
+
+	useCommand( {
+		name: 'tinta/export',
+		label: __( 'Export this page as Markdown', 'tinta' ),
+		icon: download,
+		disabled: ! currentId,
+		callback: ( { close } ) => {
+			close();
+			exportPage( currentId );
+		},
+	} );
+
+	useCommand( {
+		name: 'tinta/import',
+		label: __( 'Import Markdown files', 'tinta' ),
+		icon: upload,
+		disabled: ! config.canCreate,
+		callback: ( { close } ) => {
+			close();
+			openDialog( 'import' );
 		},
 	} );
 

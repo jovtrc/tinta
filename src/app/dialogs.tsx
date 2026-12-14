@@ -5,6 +5,7 @@
 import { useDispatch, useSelect } from '@wordpress/data';
 
 import { SetupWizard } from './setup/setup-wizard';
+import { ImportDialog } from './sidebar/import-dialog';
 import { MoveDialog } from './sidebar/move-dialog';
 import { RenameDialog } from './sidebar/rename-dialog';
 import { SettingsDialog } from './settings/settings-dialog';
@@ -47,6 +48,14 @@ export function Dialogs( { currentId, onOpen }: DialogsProps ) {
 			return <SetupWizard onClose={ closeDialog } />;
 		case 'trash':
 			return <TrashDialog onClose={ closeDialog } />;
+		case 'import':
+			return (
+				<ImportDialog
+					parent={ page }
+					onOpen={ onOpen }
+					onClose={ closeDialog }
+				/>
+			);
 	}
 
 	if ( ! dialog || ! page ) {

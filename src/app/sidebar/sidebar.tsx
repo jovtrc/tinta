@@ -7,7 +7,14 @@ import { Button } from '@wordpress/components';
 import { store as commandsStore } from '@wordpress/commands';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { __ } from '@wordpress/i18n';
-import { closeSmall, drawerLeft, plus, search, trash } from '@wordpress/icons';
+import {
+	closeSmall,
+	drawerLeft,
+	plus,
+	search,
+	trash,
+	upload,
+} from '@wordpress/icons';
 import { displayShortcut } from '@wordpress/keycodes';
 
 import { config } from '../config';
@@ -140,13 +147,20 @@ export function Sidebar( { currentId, onOpen }: SidebarProps ) {
 					{ __( 'Pages', 'tinta' ) }
 				</h2>
 				{ config.canCreate && (
-					<Button
-						className="tinta-sidebar__heading-action"
-						icon={ plus }
-						size="small"
-						label={ __( 'Add a page', 'tinta' ) }
-						onClick={ () => createPage() }
-					/>
+					<div className="tinta-sidebar__heading-actions">
+						<Button
+							icon={ upload }
+							size="small"
+							label={ __( 'Import pages', 'tinta' ) }
+							onClick={ () => openDialog( 'import' ) }
+						/>
+						<Button
+							icon={ plus }
+							size="small"
+							label={ __( 'Add a page', 'tinta' ) }
+							onClick={ () => createPage() }
+						/>
+					</div>
 				) }
 			</div>
 			<PageTree currentId={ currentId } onOpen={ onOpen } />

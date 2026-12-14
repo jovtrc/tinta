@@ -21,6 +21,7 @@ Tinta turns a WordPress site into a private wiki for your team. Write docs, note
 * Saves as you type. One person edits a page at a time; others see who is editing.
 * Notes on blocks, with replies, @mentions and resolve.
 * Pinned and recent pages, pages that administrators pin for everyone, emoji page icons, and ⌘K to find any page.
+* Markdown in and out: import `.md` files or a `.zip` of them as pages, and export a page with its subpages.
 * Two roles: Members read and write every page, Viewers only read.
 * Settings in one window: administrators invite people as Members or Viewers, and everyone edits their own name, email, password and color scheme.
 * Workspace mode (on by default): everyone lands in the workspace after logging in, and the site becomes private.
@@ -59,6 +60,10 @@ Administrators, Members and Viewers. Other roles, and logged-out visitors, can't
 = Do I have to make my whole site private? =
 
 No. Workspace mode, which makes the site private, is on when you install Tinta. Turn it off in the setup wizard or later in Settings, and the rest of the site works as usual, with the workspace in the admin.
+
+= Can I bring pages from another tool, or take them out? =
+
+Yes, as Markdown. **Import here…** in a page's menu, or the import button beside **Pages**, turns `.md` files into pages; in a `.zip`, folders become pages with subpages, and links between files become links between pages. **Export as Markdown** in a page's menu downloads the page, with its subpages in a `.zip`. Images aren't copied: pages link to them where they are.
 
 = What happens to the pages if I delete Tinta? =
 

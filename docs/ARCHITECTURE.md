@@ -47,11 +47,12 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); on delete, removes roles, caps, settings, the cached tree and people's preferences on every site — pages stay |
 | `Tinta\Setup\Wizard` | `includes/setup/class-wizard.php` | Wizard state, sample content |
 | `Tinta\Docs\Post_Type` | `includes/docs/class-post-type.php` | CPT, `_tinta_icon` meta, depth check, revisions cap |
+| `Tinta\Docs\Pages` | `includes/docs/class-pages.php` | Creates and changes pages outside the editor (imports, abilities), with the workspace's rules: private, last among siblings, depth, locks; keeps the versions before and after in revisions |
 | `Tinta\Docs\Private_Status` | `includes/docs/class-private-status.php` | Every page `private`; no "Private:" title prefix; trash restores to `private` |
 | `Tinta\Docs\Subtree_Trash` | `includes/docs/class-subtree-trash.php` | Cascade trash (`_tinta_trashed_with`), restore and delete; only admins delete for good |
 | `Tinta\Rest\Restore_Controller` | `includes/rest/class-restore-controller.php` | `POST tinta/v1/docs/{id}/restore` |
 | `Tinta\Docs\Last_Editor` | `includes/docs/class-last-editor.php` | Records `_edit_last` on title, content or icon changes (core sets it only on classic screens); `last_editor` REST field |
-| `Tinta\Docs\Revisions` | `includes/docs/class-revisions.php` | Revision snapshots (one per author per 10 min), 10 kept |
+| `Tinta\Docs\Revisions` | `includes/docs/class-revisions.php` | Revision snapshots (one per author per 10 min), 10 kept; `snapshot()` saves one at once |
 | `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Tree skeleton query, cache and invalidation |
 | `Tinta\Roles\Roles` | `includes/roles/class-roles.php` | Member and Viewer roles, caps; their names in the site's language wherever WordPress shows role names |
 | `Tinta\Workspace\Screen` | `includes/workspace/class-screen.php` | Workspace screen: block-editor setup, preloads, assets (§2); page edit/preview links and core's page screens lead to it |
@@ -76,6 +77,9 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Markdown\Block_Reader`, `Inline_Reader`, `Block_Factory` | `includes/markdown/` | Markdown to blocks: document structure, text inside blocks, and the exact markup the editor saves for each block |
 | `Tinta\Markdown\Block_Writer`, `Inline_Writer` | `includes/markdown/` | Blocks to Markdown |
 | `Tinta\Markdown\Merger` | `includes/markdown/class-merger.php` | Edited Markdown over an existing page: blocks that say the same stay as they were, edited ones keep their notes |
+| `Tinta\Transfer\Exporter`, `Importer` | `includes/transfer/` | A page and its subpages as Markdown files in folders, and files as pages (below) |
+| `Tinta\Transfer\Markdown_File`, `Archive` | `includes/transfer/` | A page's file (icon and title as a heading, then content; reads front matter too), and zips, read in memory |
+| `Tinta\Rest\Export_Controller`, `Import_Controller` | `includes/rest/` | `GET tinta/v1/docs/{id}/export`, `POST tinta/v1/import` |
 | `Tinta\Cache\Cache` | `includes/cache/class-cache.php` | Object cache, or transients as fallback |
 | `Tinta\Cache\Tree_Pulse` | `includes/cache/class-tree-pulse.php` | Tree generation over Heartbeat |
 | `Tinta\Sharing\Share` (0.5) | `includes/sharing/class-share.php` | Share/unshare a subtree; inherit on create and move |
@@ -108,6 +112,7 @@ WordPress has no converter on the server, in either direction, so Tinta has its 
 - Reads CommonMark plus GitHub's tables, task lists, strikethrough, bare links and alerts. It follows the spec's examples except where blocks differ: list items hold only text and lists, so anything else in one goes below it and the numbering goes on; an image's title is its caption; comments are dropped; a tag that isn't a text format is text (`List<String>`).
 - What each block becomes: callouts are alerts (`> [!TIP]`, with the emoji after the marker when it isn't a default one), a page link is a paragraph with only a link to the page, toggles are `<details>` with Markdown inside, tasks are ☐ and ☑ at the start of a list item, a code block's language is its `language-…` class. Blocks without a Markdown form (columns, gallery, file, video, embed) are written as their own markup and read back unchanged.
 - Lost in Markdown: colors, alignment, image sizes, links' "open in new tab" and empty blocks. `Merger` keeps them when a page is edited as Markdown, for blocks whose text didn't change; an edited block keeps its `metadata`, so its notes stay attached. It compares the two versions with core's `Text_Diff`.
+- Files: `Handbook.md` is a page and the `Handbook` folder has its subpages; links between exported pages are relative paths, and become page links again on import. A folder with no file of its own uses its `index.md` or `README.md`, or becomes an empty page. Titles come from front matter, the first heading or the file name. An import is checked whole before anything is created (500 pages and 2 MB a file at most, and the depth limit); a zip's files are never written to disk.
 - Markdown comes from anywhere, so the result always goes through `wp_kses_post()`, even for users with `unfiltered_html`.
 
 ### Privacy: every page is `private` (decided 2026-11-02)
@@ -178,6 +183,8 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 | POST | `/docs/(?P<id>\d+)/move` | New parent + position; depth ≤ 5, no cycles; renumbers siblings in one go | `edit_post` on the page and the new parent |
 | POST, DELETE | `/docs/(?P<id>\d+)/lock` | Take the page's lock (or report who holds it) with the nonces `PostLockedModal` needs; release it on leaving | `edit_post` on the page |
 | POST | `/docs/(?P<id>\d+)/share` (0.5) | Share or unshare a page and its subtree | `publish_post` on the page, "Allow public pages" on |
+| GET | `/docs/(?P<id>\d+)/export` | The page as a `.md` file, or a `.zip` with its subpages; sent as a file, not JSON | `read_post` on the page |
+| POST | `/import` | `.md` and `.zip` files (`files[]`) as pages under `parent`; returns their IDs | `edit_tinta_docs`, and `edit_post` on the parent |
 | POST | `/docs/(?P<id>\d+)/restore` | `wp_untrash_post()`, which a `wp/v2` status update skips, so subpages come back too | `delete_post` on the page |
 
 Nesting: `rest_pre_insert_tinta_doc` refuses a parent that isn't a page or sits at level 5.
@@ -207,7 +214,7 @@ Nesting: `rest_pre_insert_tinta_doc` refuses a parent that isn't a page or sits 
 - `src/app/store/` — `tinta/workspace` (the tree, the pages pinned for everyone, and the actions that change them; administrators save pins through `wp/v2/settings`), `tinta/prefs` (per-user lists) and `tinta/ui` (open dialog, right-click menu, sidebar shown or hidden, the page just created) stores.
 - `src/app/commands.tsx` — ⌘K commands. In workspace mode it unregisters every command and command loader not named `tinta/…`, including ones registered later (the editor's), since they lead to screens and panels workspace mode hides.
 - `src/app/logo.tsx` — Tinta's mark (a nib drawn as a T), in the setup wizard. The admin menu icon is the same mark as an SVG data URI (`Workspace\Screen::MENU_ICON`), which core paints in each color scheme.
-- `src/app/dialogs.tsx` — renders the open dialog (rename, move, move to trash, trash, settings, setup), whichever menu or command opened it.
+- `src/app/dialogs.tsx` — renders the open dialog (rename, move, import, move to trash, trash, settings, setup), whichever menu or command opened it.
 - `src/app/settings/` — Settings: core's `Modal` (large, fixed height) with core's `TabPanel`. A grey side column holds the title and the tabs (on top on small screens); each tab has a heading, its settings in core `Card`s (`settings-card.tsx`: title, description, controls, a toggle beside the title or actions in the card's footer) and a footer with its Save, kept in view while the tab scrolls. One file per tab. Administrators get General and People. People (`people-tab.tsx`) lists the workspace's people from core's `wp/v2/users` (roles that can read pages) and invites through `POST tinta/v1/people`. General (`general-tab.tsx`: workspace name, workspace mode, new people's role, versions kept, saved through `wp/v2/settings`); everyone gets Profile (`profile-tab.tsx`: name, email, password and admin color scheme through `wp/v2/users/me`; core's `password-strength-meter` script and labels; saving reloads, since a new password and color scheme apply on the next load). The account menu's "Your profile" opens Profile; the gear opens Settings for everyone.
 - `src/admin-colors/` — Tinta Light: `tinta-light.scss` configures core's admin color partials (`core/`, copied unchanged from WordPress 7.1, the oldest version Tinta supports, and left out of linting), colors the menu and toolbar icons that WordPress 7.2 draws as SVGs (the 7.1 partials color them through `::before`), and sets the `--wp-admin-theme-color` variables core's `admin-schemes.css` sets for its own schemes.
 - `src/app/setup/` — the setup wizard and its sample pages (built with `createBlock` + `serialize`, so the markup is what the editor saves).
@@ -292,7 +299,7 @@ tinta/
 ├── .wp-env.json, .wp-env.test.json
 ├── includes/                    PHP, class-*.php
 │   ├── class-plugin.php
-│   └── blocks/ cache/ docs/ rest/ roles/ setup/ workspace/
+│   └── blocks/ cache/ docs/ markdown/ rest/ roles/ setup/ transfer/ workspace/
 ├── src/                         TypeScript
 │   └── admin-colors/ app/ editor/ notes/ blocks/ types/
 ├── tests/

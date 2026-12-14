@@ -28,7 +28,7 @@ final class Merger_Test extends WP_UnitTestCase {
 	 * Nothing changes when the Markdown didn't.
 	 */
 	public function test_same_markdown_keeps_everything(): void {
-		$content = self::COLORED . self::NOTED . self::PLAIN;
+		$content = self::COLORED . "\n\n" . self::NOTED . "\n\n" . self::PLAIN;
 
 		$this->assertSame( $content, $this->edit( $content, "Red\n\nNoted\n\nPlain" ) );
 	}
@@ -38,8 +38,8 @@ final class Merger_Test extends WP_UnitTestCase {
 	 */
 	public function test_keeps_blocks_around_an_edit(): void {
 		$this->assertSame(
-			self::COLORED . "<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">New</h2>\n<!-- /wp:heading -->" . self::NOTED,
-			$this->edit( self::COLORED . self::PLAIN . self::NOTED, "Red\n\n## New\n\nNoted" )
+			self::COLORED . "\n\n<!-- wp:heading -->\n<h2 class=\"wp-block-heading\">New</h2>\n<!-- /wp:heading -->\n\n" . self::NOTED,
+			$this->edit( self::COLORED . "\n\n" . self::PLAIN . "\n\n" . self::NOTED, "Red\n\n## New\n\nNoted" )
 		);
 	}
 
@@ -48,8 +48,8 @@ final class Merger_Test extends WP_UnitTestCase {
 	 */
 	public function test_keeps_notes_on_edited_blocks(): void {
 		$this->assertSame(
-			self::PLAIN . str_replace( 'Noted', 'Reworded', self::NOTED ),
-			$this->edit( self::PLAIN . self::NOTED, "Plain\n\nReworded" )
+			self::PLAIN . "\n\n" . str_replace( 'Noted', 'Reworded', self::NOTED ),
+			$this->edit( self::PLAIN . "\n\n" . self::NOTED, "Plain\n\nReworded" )
 		);
 	}
 
@@ -70,8 +70,8 @@ final class Merger_Test extends WP_UnitTestCase {
 	 */
 	public function test_keeps_moved_blocks(): void {
 		$this->assertSame(
-			self::NOTED . self::PLAIN . self::COLORED,
-			$this->edit( self::COLORED . self::NOTED . self::PLAIN, "Noted\n\nPlain\n\nRed" )
+			self::NOTED . "\n\n" . self::PLAIN . "\n\n" . self::COLORED,
+			$this->edit( self::COLORED . "\n\n" . self::NOTED . "\n\n" . self::PLAIN, "Noted\n\nPlain\n\nRed" )
 		);
 	}
 
@@ -79,7 +79,7 @@ final class Merger_Test extends WP_UnitTestCase {
 	 * A removed block takes its note with it, instead of passing it to another kind of block.
 	 */
 	public function test_does_not_pass_notes_to_other_blocks(): void {
-		$this->assertStringNotContainsString( 'noteId', $this->edit( self::PLAIN . self::NOTED, "Plain\n\n## Title" ) );
+		$this->assertStringNotContainsString( 'noteId', $this->edit( self::PLAIN . "\n\n" . self::NOTED, "Plain\n\n## Title" ) );
 	}
 
 	/**

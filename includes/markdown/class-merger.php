@@ -27,9 +27,7 @@ final class Merger {
 	 *
 	 * @param Block_Writer $writer Writes blocks as Markdown.
 	 */
-	public function __construct( private Block_Writer $writer ) {
-		require_once ABSPATH . 'wp-includes/wp-diff.php';
-	}
+	public function __construct( private Block_Writer $writer ) {}
 
 	/**
 	 * The new blocks, each with what it keeps from the old ones.
@@ -39,6 +37,8 @@ final class Merger {
 	 * @return list<array<string, mixed>>
 	 */
 	public function merge( array $current, array $edited ): array {
+		require_once ABSPATH . 'wp-includes/wp-diff.php';
+
 		$diff   = new Text_Diff( 'auto', array( $this->keys( $current ), $this->keys( $edited ) ) );
 		$merged = array();
 		$moved  = array();

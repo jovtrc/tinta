@@ -1,9 +1,8 @@
 /**
- * A page's menu: Pin (everyone), Pin for everyone (administrators), Rename,
- * Move to… and Move to trash (editors), and Move up or down in the list it
- * opened from. Opens from the "⋯" button
- * on sidebar rows and in the page header, or with a right click on a page in
- * the sidebar.
+ * A page's menu: Pin and Export (everyone), Pin for everyone (administrators),
+ * Rename, Move to…, Import here… and Move to trash (editors), and Move up or
+ * down in the list it opened from. Opens from the "⋯" button on sidebar rows
+ * and in the page header, or with a right click on a page in the sidebar.
  */
 import {
 	DropdownMenu,
@@ -16,6 +15,7 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { useMemo } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import {
+	download,
 	people,
 	moreHorizontal,
 	moveTo,
@@ -23,12 +23,14 @@ import {
 	starEmpty,
 	starFilled,
 	trash,
+	upload,
 } from '@wordpress/icons';
 
 import { config } from '../config';
 import { store as workspaceStore } from '../store';
 import { store as prefsStore } from '../store/prefs';
 import { store as uiStore, type DialogName } from '../store/ui';
+import { useExportPage } from '../use-export-page';
 import { useOrderMoves, type PageList } from './use-order-moves';
 import { store as noticesStore } from '@wordpress/notices';
 import type { MouseEvent } from 'react';
@@ -166,6 +168,7 @@ function PageMenuItems( {
 	const { togglePinForEveryone } = useDispatch( workspaceStore );
 	const { createErrorNotice } = useDispatch( noticesStore );
 	const { openDialog } = useDispatch( uiStore );
+	const exportPage = useExportPage();
 	const moves = useOrderMoves( pageId, list ).map(
 		( { label, icon, move } ) => (
 			<MenuItem
@@ -233,12 +236,27 @@ function PageMenuItems( {
 					{ dialogItem( 'move', __( 'Move to…', 'tinta' ), moveTo ) }
 					{ list === 'tree' && moves }
 					{ dialogItem(
-						'move-to-trash',
-						__( 'Move to trash', 'tinta' ),
-						trash
+						'import',
+						__( 'Import here…', 'tinta' ),
+						upload
 					) }
 				</>
 			) }
+			<MenuItem
+				icon={ download }
+				onClick={ () => {
+					onClose();
+					exportPage( pageId );
+				} }
+			>
+				{ __( 'Export as Markdown', 'tinta' ) }
+			</MenuItem>
+			{ config.canCreate &&
+				dialogItem(
+					'move-to-trash',
+					__( 'Move to trash', 'tinta' ),
+					trash
+				) }
 		</MenuGroup>
 	);
 }
