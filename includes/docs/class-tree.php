@@ -73,32 +73,28 @@ final class Tree {
 	}
 
 	/**
+	 * Pages grouped by the page they're in (0 at the top level), in order.
+	 *
+	 * @return array<int, list<array{id: int, parent: int, order: int, title: string, icon: string}>>
+	 */
+	public function by_parent(): array {
+		$groups = array();
+
+		foreach ( $this->pages() as $page ) {
+			$groups[ $page['parent'] ][] = $page;
+		}
+
+		return $groups;
+	}
+
+	/**
 	 * IDs of a page and everything inside it.
 	 *
 	 * @param int $page_id Page ID.
 	 * @return int[]
 	 */
 	public function subtree( int $page_id ): array {
-		$ids   = array();
-		$queue = array( $page_id );
-
-		while ( $queue ) {
-			$id = array_shift( $queue );
-
-			if ( in_array( $id, $ids, true ) ) {
-				continue;
-			}
-
-			$ids[] = $id;
-
-			foreach ( $this->pages() as $page ) {
-				if ( $page['parent'] === $id ) {
-					$queue[] = $page['id'];
-				}
-			}
-		}
-
-		return $ids;
+		return array_merge( ...$this->levels( $page_id ) );
 	}
 
 	/**
@@ -107,27 +103,42 @@ final class Tree {
 	 * @param int $page_id Page ID; 0 counts as a page without subpages.
 	 */
 	public function height( int $page_id ): int {
-		return $page_id ? self::height_in( $page_id, array_column( $this->pages(), 'parent', 'id' ), array() ) : 1;
+		return $page_id ? count( $this->levels( $page_id ) ) : 1;
 	}
 
 	/**
-	 * Height of a subtree, stopping at pages already counted.
+	 * IDs in a page's subtree, level by level from the page itself. Pages
+	 * already seen are skipped, so a loop in the data ends.
 	 *
-	 * @param int              $page_id Page ID.
-	 * @param array<int, int>  $parents Each page's parent, by ID.
-	 * @param array<int, true> $seen    Pages already counted.
+	 * @param int $page_id Page ID.
+	 * @return non-empty-list<int[]>
 	 */
-	private static function height_in( int $page_id, array $parents, array $seen ): int {
-		$height           = 1;
-		$seen[ $page_id ] = true;
+	private function levels( int $page_id ): array {
+		$groups = $this->by_parent();
+		$levels = array( array( $page_id ) );
+		$seen   = array( $page_id => true );
+		$level  = $levels[0];
 
-		foreach ( $parents as $id => $parent ) {
-			if ( $parent === $page_id && ! isset( $seen[ $id ] ) ) {
-				$height = max( $height, 1 + self::height_in( $id, $parents, $seen ) );
+		while ( $level ) {
+			$next = array();
+
+			foreach ( $level as $id ) {
+				foreach ( $groups[ $id ] ?? array() as $page ) {
+					if ( ! isset( $seen[ $page['id'] ] ) ) {
+						$seen[ $page['id'] ] = true;
+						$next[]              = $page['id'];
+					}
+				}
 			}
+
+			if ( $next ) {
+				$levels[] = $next;
+			}
+
+			$level = $next;
 		}
 
-		return $height;
+		return $levels;
 	}
 
 	/**

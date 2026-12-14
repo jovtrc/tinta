@@ -201,7 +201,7 @@ WordPress's Abilities API (`wp_register_ability()`) describes what a plugin can 
 
 | Ability | Does | Who |
 |---|---|---|
-| `tinta/get-tree` | Every page in tree order, and the pages pinned for everyone | Viewers, Members, administrators |
+| `tinta/get-tree` | Pages in tree order, whole or in parts (inside a page, some levels, 200 at a time), and the pages pinned for everyone | Viewers, Members, administrators |
 | `tinta/find-pages` | Pages by text, place and date, with path and excerpt | Viewers, Members, administrators |
 | `tinta/get-page` | A page as Markdown (or blocks), its place, subpages and, for people who can edit it, open notes | Viewers, Members, administrators |
 | `tinta/create-page` | A new page from Markdown | Members, administrators |

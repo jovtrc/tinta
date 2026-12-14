@@ -82,7 +82,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 		$page_id = $this->create( 'Plan' );
 		$this->sign_in( $role );
 		$inputs = array(
-			'get-tree'       => null,
+			'get-tree'       => array(),
 			'find-pages'     => array(),
 			'get-page'       => array( 'id' => $page_id ),
 			'create-page'    => array( 'title' => 'New' ),
@@ -149,6 +149,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 					'icon'     => '📖',
 					'parent'   => 0,
 					'position' => 0,
+					'subpages' => 2,
 				),
 				array(
 					'id'       => $first,
@@ -156,6 +157,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 					'icon'     => '',
 					'parent'   => $handbook,
 					'position' => 0,
+					'subpages' => 0,
 				),
 				array(
 					'id'       => $second,
@@ -163,10 +165,49 @@ final class Abilities_Test extends WP_UnitTestCase {
 					'icon'     => '',
 					'parent'   => $handbook,
 					'position' => 1,
+					'subpages' => 0,
 				),
 			),
 			$tree['pages']
 		);
+	}
+
+	/**
+	 * A large tree comes in parts: inside a page, some levels, some pages.
+	 */
+	public function test_gets_part_of_the_tree(): void {
+		$this->sign_in( Roles::MEMBER );
+		$handbook = $this->create( 'Handbook' );
+		$people   = $this->create( 'People', $handbook );
+		$holidays = $this->create( 'Holidays', $people );
+		$roadmap  = $this->create( 'Roadmap' );
+		$expected = array(
+			array( array( 'levels' => 1 ), array( $handbook, $roadmap ), 2 ),
+			array( array( 'inside' => $handbook ), array( $people, $holidays ), 2 ),
+			array(
+				array(
+					'inside' => $handbook,
+					'levels' => 1,
+				),
+				array( $people ),
+				1,
+			),
+			array(
+				array(
+					'limit'  => 2,
+					'offset' => 1,
+				),
+				array( $people, $holidays ),
+				4,
+			),
+		);
+
+		foreach ( $expected as list( $input, $ids, $total ) ) {
+			$tree = $this->run_ability( 'get-tree', $input );
+
+			$this->assertSame( $ids, array_column( $tree['pages'], 'id' ) );
+			$this->assertSame( $total, $tree['total'] );
+		}
 	}
 
 	/**
@@ -433,6 +474,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 		return array(
 			'read something else'    => array( 'get-page', array( 'id' => 'post' ), 'tinta_invalid_page' ),
 			'read nothing'           => array( 'get-page', array( 'id' => 999999 ), 'tinta_invalid_page' ),
+			'list inside nothing'    => array( 'get-tree', array( 'inside' => 999999 ), 'tinta_invalid_page' ),
 			'find inside nothing'    => array( 'find-pages', array( 'inside' => 999999 ), 'tinta_invalid_page' ),
 			'unknown input'          => array( 'find-pages', array( 'query' => 'x' ), 'ability_invalid_input' ),
 			'no title'               => array( 'create-page', array( 'content' => 'x' ), 'ability_invalid_input' ),
