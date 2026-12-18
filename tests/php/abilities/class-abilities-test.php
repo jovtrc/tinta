@@ -173,6 +173,24 @@ final class Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A page with many subpages lists the first 50 and says how many there are.
+	 */
+	public function test_gets_a_page_with_many_subpages(): void {
+		$this->sign_in( Roles::MEMBER );
+		$page_id  = $this->create( 'Tasks' );
+		$subpages = array();
+
+		for ( $i = 0; $i < 51; $i++ ) {
+			$subpages[] = $this->create( "Task $i", $page_id );
+		}
+
+		$page = $this->run_ability( 'get-page', array( 'id' => $page_id ) );
+
+		$this->assertSame( array_slice( $subpages, 0, 50 ), array_column( $page['subpages'], 'id' ) );
+		$this->assertSame( 51, $page['subpages_total'] );
+	}
+
+	/**
 	 * A large tree comes in parts: inside a page, some levels, some pages.
 	 */
 	public function test_gets_part_of_the_tree(): void {
@@ -290,6 +308,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 		$this->assertSame( array( 'Plan', '🎯', 'Handbook / Plan', $parent_id ), array( $page['title'], $page['icon'], $page['path'], $page['parent'] ) );
 		$this->assertSame( '## Goals', trim( $page['content'] ) );
 		$this->assertSame( array( $subpage ), array_column( $page['subpages'], 'id' ) );
+		$this->assertSame( 1, $page['subpages_total'] );
 		$this->assertSame( wp_get_current_user()->display_name, $page['last_editor'] );
 		$this->assertSame( Screen::url( $page_id ), $page['url'] );
 		$this->assertArrayNotHasKey( 'notes', $page );

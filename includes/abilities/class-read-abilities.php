@@ -28,6 +28,11 @@ final class Read_Abilities {
 	private const TREE_LIMIT = 200;
 
 	/**
+	 * Most subpages listed when reading a page.
+	 */
+	private const SUBPAGES_LIMIT = 50;
+
+	/**
 	 * Sets what reads the pages.
 	 *
 	 * @param Tree      $tree      Page tree.
@@ -172,8 +177,8 @@ final class Read_Abilities {
 
 		$content = (string) get_post_field( 'post_content', $page_id, 'raw' );
 		$page    = $this->data->summary( $page_id ) + array(
-			'parent'      => (int) wp_get_post_parent_id( $page_id ),
-			'subpages'    => $this->data->subpages( $page_id ),
+			'parent' => (int) wp_get_post_parent_id( $page_id ),
+		) + $this->data->subpages( $page_id, self::SUBPAGES_LIMIT ) + array(
 			'last_editor' => $this->data->last_editor( $page_id ),
 			'content'     => 'blocks' === ( $input['format'] ?? '' ) ? $content : $this->converter->to_markdown( $content ),
 		);
@@ -371,13 +376,13 @@ final class Read_Abilities {
 			'output_schema'    => array(
 				'type'       => 'object',
 				'properties' => Page_Data::summary_schema() + array(
-					'parent'      => array(
+					'parent'         => array(
 						'type'        => 'integer',
 						'description' => __( 'ID of the page it’s in, or 0 at the top level.', 'tinta' ),
 					),
-					'subpages'    => array(
+					'subpages'       => array(
 						'type'        => 'array',
-						'description' => __( 'Pages right inside this one, in order.', 'tinta' ),
+						'description' => __( 'The first 50 pages right inside this one, in order. For more, use tinta/get-tree with inside.', 'tinta' ),
 						'items'       => array(
 							'type'       => 'object',
 							'properties' => array(
@@ -387,9 +392,13 @@ final class Read_Abilities {
 							),
 						),
 					),
-					'last_editor' => array( 'type' => 'string' ),
-					'content'     => array( 'type' => 'string' ),
-					'notes'       => Page_Data::notes_schema(),
+					'subpages_total' => array(
+						'type'        => 'integer',
+						'description' => __( 'Number of pages right inside this one.', 'tinta' ),
+					),
+					'last_editor'    => array( 'type' => 'string' ),
+					'content'        => array( 'type' => 'string' ),
+					'notes'          => Page_Data::notes_schema(),
 				),
 			),
 		);

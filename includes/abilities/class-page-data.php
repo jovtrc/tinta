@@ -85,23 +85,25 @@ final class Page_Data {
 	}
 
 	/**
-	 * Pages right inside a page, in order.
+	 * The first pages right inside a page, in order, and how many there are.
 	 *
 	 * @param int $page_id Page ID.
-	 * @return list<array{id: int, title: string, icon: string}>
+	 * @param int $limit   Most subpages to list.
+	 * @return array{subpages: list<array{id: int, title: string, icon: string}>, subpages_total: int}
 	 */
-	public function subpages( int $page_id ): array {
-		$subpages = array_filter( $this->tree->pages(), static fn( array $page ): bool => $page['parent'] === $page_id );
+	public function subpages( int $page_id, int $limit ): array {
+		$subpages = $this->tree->by_parent()[ $page_id ] ?? array();
 
-		return array_values(
-			array_map(
+		return array(
+			'subpages'       => array_map(
 				static fn( array $page ): array => array(
 					'id'    => $page['id'],
 					'title' => self::text( $page['title'] ),
 					'icon'  => $page['icon'],
 				),
-				$subpages
-			)
+				array_slice( $subpages, 0, $limit )
+			),
+			'subpages_total' => count( $subpages ),
 		);
 	}
 
