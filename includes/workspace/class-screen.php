@@ -11,6 +11,7 @@ use Tinta\Docs\Post_Type;
 use Tinta\Docs\Tree;
 use WP_Block_Editor_Context;
 use WP_Post;
+use WP_Theme_JSON_Data;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -82,9 +83,36 @@ final class Screen {
 	public function load(): void {
 		get_current_screen()?->is_block_editor( true );
 		wp_set_up_cross_origin_isolation();
+		self::leave_out_theme_styles();
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
 		add_filter( 'admin_body_class', array( $this, 'body_class' ) );
+	}
+
+	/**
+	 * Leaves the theme's styles out of the editor: they're the site's look (a
+	 * dark theme would make every page dark), not the workspace's. The theme's
+	 * palette, font sizes and layout widths stay, for blocks that use them.
+	 */
+	public static function leave_out_theme_styles(): void {
+		add_filter( 'wp_theme_json_data_theme', static fn( WP_Theme_JSON_Data $data ): WP_Theme_JSON_Data => self::without_styles( $data, 'theme' ) );
+		add_filter( 'wp_theme_json_data_user', static fn( WP_Theme_JSON_Data $data ): WP_Theme_JSON_Data => self::without_styles( $data, 'custom' ) );
+		add_filter( 'wp_get_custom_css', '__return_empty_string' );
+		remove_editor_styles();
+		wp_clean_theme_json_cache();
+	}
+
+	/**
+	 * Theme.json data with its settings and without its styles.
+	 *
+	 * @param WP_Theme_JSON_Data $data   Theme.json data.
+	 * @param string             $origin Where it comes from: `theme` or `custom`.
+	 */
+	private static function without_styles( WP_Theme_JSON_Data $data, string $origin ): WP_Theme_JSON_Data {
+		$json = $data->get_data();
+		unset( $json['styles'] );
+
+		return new WP_Theme_JSON_Data( $json, $origin );
 	}
 
 	/**

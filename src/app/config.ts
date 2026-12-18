@@ -28,7 +28,10 @@ export interface WorkspaceConfig {
 		plugins: string;
 		logout: string;
 	};
-	settings: Record< string, unknown > & { styles?: object[] };
+	settings: Record< string, unknown > & {
+		styles?: object[];
+		defaultEditorStyles?: object[];
+	};
 }
 
 declare global {

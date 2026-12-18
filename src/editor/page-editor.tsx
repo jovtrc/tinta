@@ -42,9 +42,11 @@ const ShortcutsRegister =
 	EditorKeyboardShortcutsRegister as unknown as ComponentType;
 
 /**
- * Page width, spacing and header inside the canvas (core's layout wrappers are private).
+ * Core's default editor styles (the theme's are left out on the server), then
+ * page width, spacing and header inside the canvas (core's layout wrappers are private).
  */
 const CANVAS_STYLES = [
+	...( config.settings.defaultEditorStyles ?? [] ),
 	...( config.settings.styles ?? [] ),
 	{
 		css: `.editor-styles-wrapper { padding: 48px 24px 160px; }
