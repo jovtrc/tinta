@@ -4,7 +4,7 @@ Tags: wiki, knowledge base, documentation, team, intranet
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -87,6 +87,10 @@ They stay in your database. Deleting the plugin removes its roles, settings and 
 6. On a phone, the sidebar opens as a drawer.
 
 == Changelog ==
+
+= 0.3.1 =
+* Installing Tinta on a site that already has published posts or pages no longer makes the site private: workspace mode starts off there. Before you turn it on, the setup wizard and Settings say how many posts and pages only people who log in would see.
+* Fullscreen mode: with workspace mode off, hide the WordPress menu and toolbar from your account menu, with ⌘K, or with ⇧⌥⌘F (Ctrl+Shift+Alt+F on Windows and Linux). It stays on for you until you turn it off.
 
 = 0.3.0 =
 * Import Markdown: **Import here…** in a page's menu, or the import button beside **Pages**, turns `.md` files into pages. In a `.zip`, folders become pages with subpages, and links between files become links between pages.
