@@ -111,3 +111,34 @@ export async function setSetupDone(
 		data: { tinta_settings: { setup_done: done } },
 	} );
 }
+
+/**
+ * Publishes a post anyone can see.
+ *
+ * @param requestUtils REST helpers.
+ * @param title        Post title.
+ * @return The post's ID.
+ */
+export async function publishPost( requestUtils: RequestUtils, title: string ) {
+	const post = await requestUtils.rest< { id: number } >( {
+		method: 'POST',
+		path: '/wp/v2/posts',
+		data: { title, status: 'publish' },
+	} );
+
+	return post.id;
+}
+
+/**
+ * Deletes a post for good.
+ *
+ * @param requestUtils REST helpers.
+ * @param id           Post ID.
+ */
+export async function deletePost( requestUtils: RequestUtils, id: number ) {
+	await requestUtils.rest( {
+		method: 'DELETE',
+		path: `/wp/v2/posts/${ id }`,
+		params: { force: true },
+	} );
+}

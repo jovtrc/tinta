@@ -309,6 +309,7 @@ final class Screen {
 				'conflicts'        => Conflicts::active(),
 				'openRegistration' => Settings::is_registration_open(),
 				'registrationUrl'  => is_multisite() ? network_admin_url( 'settings.php' ) : admin_url( 'options-general.php' ),
+				'publicContent'    => Public_Content::count(),
 			) : null,
 			'userId'         => get_current_user_id(),
 			'user'           => array(

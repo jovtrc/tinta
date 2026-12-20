@@ -18,6 +18,7 @@ export interface WorkspaceConfig {
 		conflicts: Array< { name: string; reason: string } >;
 		openRegistration: boolean;
 		registrationUrl: string;
+		publicContent: number;
 	} | null;
 	userId: number;
 	user: { name: string; role: string; avatar: string };

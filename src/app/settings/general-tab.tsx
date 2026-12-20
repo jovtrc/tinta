@@ -17,6 +17,7 @@ import { useDispatch } from '@wordpress/data';
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 
+import { PublicContentNotice } from '../public-content-notice';
 import { RegistrationNotice } from '../registration-notice';
 import { roleOptions } from '../roles';
 import { store as uiStore } from '../store/ui';
@@ -117,7 +118,11 @@ export function GeneralTab( { onClose }: { onClose: () => void } ) {
 							}
 						/>
 					}
-				/>
+				>
+					<PublicContentNotice
+						workspaceMode={ settings.tinta_settings.workspace_mode }
+					/>
+				</SettingsCard>
 				{ settings.default_role !== undefined && (
 					<SettingsCard
 						title={ __( 'New people join as', 'tinta' ) }

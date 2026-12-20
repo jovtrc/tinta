@@ -25,7 +25,7 @@ Tinta turns a WordPress site into a private wiki for your team. Write docs, note
 * Works with AI clients: with the MCP Adapter plugin, an AI assistant can find, read and write pages as you, with your permissions.
 * Two roles: Members read and write every page, Viewers only read.
 * Settings in one window: administrators invite people as Members or Viewers, and everyone edits their own name, email, password and color scheme.
-* Workspace mode (on by default): everyone lands in the workspace after logging in, and the site becomes private.
+* Workspace mode: everyone lands in the workspace after logging in, and the site becomes private. It starts on, unless the site already has published posts or pages.
 * Follows each person's admin color scheme. Works with a keyboard and screen readers, on mobile, in right-to-left languages, and on multisite (each site has its own workspace).
 
 = Privacy =
@@ -62,7 +62,7 @@ Administrators, Members and Viewers. Other roles, and logged-out visitors, can't
 
 = Do I have to make my whole site private? =
 
-No. Workspace mode, which makes the site private, is on when you install Tinta. Turn it off in the setup wizard or later in Settings, and the rest of the site works as usual, with the workspace in the admin.
+No. Workspace mode, which makes the site private, starts on when you install Tinta on a new site, and off on a site that already has published posts or pages. Change it in the setup wizard or later in Settings. With it off, the rest of the site works as usual, with the workspace in the admin.
 
 = Can I bring pages from another tool, or take them out? =
 

@@ -25,6 +25,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { config, pageUrl } from '../config';
 import { Logo } from '../logo';
+import { PublicContentNotice } from '../public-content-notice';
 import { RegistrationNotice } from '../registration-notice';
 import { TINTA_ROLES, roleOptions } from '../roles';
 import { store as workspaceStore } from '../store';
@@ -190,18 +191,23 @@ export function SetupWizard( { onClose }: { onClose: () => void } ) {
 						/>
 					) }
 					{ step === 'mode' && (
-						<ToggleControl
-							__nextHasNoMarginBottom
-							label={ __( 'Workspace mode', 'tinta' ) }
-							help={ __(
-								'Everyone lands in the workspace after logging in, the site is private, and Members and Viewers only see the workspace and their profile. You can turn it off later in Settings.',
-								'tinta'
-							) }
-							checked={ choices.workspaceMode }
-							onChange={ ( workspaceMode ) =>
-								change( { workspaceMode } )
-							}
-						/>
+						<>
+							<ToggleControl
+								__nextHasNoMarginBottom
+								label={ __( 'Workspace mode', 'tinta' ) }
+								help={ __(
+									'Everyone lands in the workspace after logging in, the site is private, and Members and Viewers only see the workspace and their profile. You can turn it off later in Settings.',
+									'tinta'
+								) }
+								checked={ choices.workspaceMode }
+								onChange={ ( workspaceMode ) =>
+									change( { workspaceMode } )
+								}
+							/>
+							<PublicContentNotice
+								workspaceMode={ choices.workspaceMode }
+							/>
+						</>
 					) }
 					{ error && (
 						<p className="tinta-settings__error">{ error }</p>

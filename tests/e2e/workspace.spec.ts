@@ -11,8 +11,10 @@ import {
 	ADMIN,
 	createPage,
 	deleteAllPages,
+	deletePost,
 	getPage,
 	type PageRecord,
+	publishPost,
 	setSetupDone,
 	sidebarLink,
 	TEST_PASSWORD,
@@ -1170,6 +1172,34 @@ test.describe( 'Settings', () => {
 		).toBeVisible();
 	} );
 
+	test( 'warns that workspace mode hides public posts', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const post = await publishPost( requestUtils, 'Our news' );
+		try {
+			await admin.visitAdminPage( 'admin.php', 'page=tinta' );
+			await page
+				.getByRole( 'button', { name: 'Settings', exact: true } )
+				.click();
+			const general = page.getByRole( 'tabpanel', { name: 'General' } );
+			const toggle = general.getByRole( 'checkbox', {
+				name: 'Workspace mode',
+			} );
+			const warning = general.getByText(
+				'1 post or page on this site is public.'
+			);
+
+			await expect( toggle ).not.toBeChecked();
+			await expect( warning ).toBeHidden();
+			await toggle.check();
+			await expect( warning ).toBeVisible();
+		} finally {
+			await deletePost( requestUtils, post );
+		}
+	} );
+
 	test( 'invites people from Settings', async ( {
 		admin,
 		page,
@@ -1402,6 +1432,38 @@ test.describe( 'Setup', () => {
 		expect( settings.title ).toBe( 'Acme' );
 		expect( settings.default_role ).toBe( 'tinta_member' );
 		expect( settings.tinta_settings.setup_done ).toBe( true );
+	} );
+
+	test( 'warns that workspace mode hides public posts', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const post = await publishPost( requestUtils, 'Our news' );
+		try {
+			await admin.visitAdminPage( 'admin.php', 'page=tinta' );
+			const wizard = page.getByRole( 'dialog', {
+				name: 'Set up your workspace',
+			} );
+			const next = wizard.getByRole( 'button', { name: 'Continue' } );
+			const toggle = wizard.getByRole( 'checkbox', {
+				name: 'Workspace mode',
+			} );
+			const warning = wizard.getByText(
+				'1 post or page on this site is public.'
+			);
+
+			await wizard.getByRole( 'button', { name: 'Get started' } ).click();
+			await next.click();
+			await next.click();
+			await next.click();
+			await expect( toggle ).not.toBeChecked();
+			await expect( warning ).toBeHidden();
+			await toggle.check();
+			await expect( warning ).toBeVisible();
+		} finally {
+			await deletePost( requestUtils, post );
+		}
 	} );
 
 	test( 'can be skipped', async ( { admin, page, requestUtils } ) => {

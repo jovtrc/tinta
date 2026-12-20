@@ -133,6 +133,16 @@ final class Settings {
 	}
 
 	/**
+	 * Starts a site that already publishes content with workspace mode off, so
+	 * installing Tinta doesn't hide that content. Runs on a site's first install.
+	 */
+	public static function install(): void {
+		if ( null === get_option( self::OPTION, null ) && Public_Content::count() > 0 ) {
+			add_option( self::OPTION, array_merge( self::DEFAULTS, array( 'workspace_mode' => false ) ), '', true );
+		}
+	}
+
+	/**
 	 * Current settings, every key present.
 	 *
 	 * @return array{workspace_mode: bool, revisions: int, setup_done: bool, pinned: int[]}
