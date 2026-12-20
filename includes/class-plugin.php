@@ -43,7 +43,7 @@ final class Plugin {
 		( new Cache\Tree_Pulse( $tree ) )->register();
 		( new Docs\Page_Pulse() )->register();
 		( new Rest\Tree_Controller( $tree ) )->register();
-		( new Rest\Page_Search_Controller( $tree, $finder ) )->register();
+		( new Rest\Page_Search_Controller( $tree ) )->register();
 		( new Rest\Lock_Controller() )->register();
 		( new Rest\Restore_Controller() )->register();
 		( new Rest\Move_Controller( $mover ) )->register();

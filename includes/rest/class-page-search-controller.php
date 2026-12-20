@@ -7,7 +7,6 @@
 
 namespace Tinta\Rest;
 
-use Tinta\Docs\Finder;
 use Tinta\Docs\Post_Type;
 use Tinta\Docs\Tree;
 use WP_Error;
@@ -32,12 +31,11 @@ final class Page_Search_Controller extends WP_REST_Controller {
 	private const CANDIDATES = 100;
 
 	/**
-	 * Sets the route, the tree it reads paths from and the finder it searches with.
+	 * Sets the route and the tree it searches.
 	 *
-	 * @param Tree   $tree   Page tree.
-	 * @param Finder $finder Finds pages by title.
+	 * @param Tree $tree Page tree.
 	 */
-	public function __construct( private Tree $tree, private Finder $finder ) {
+	public function __construct( private Tree $tree ) {
 		$this->namespace = 'tinta/v1';
 		$this->rest_base = 'pages/search';
 	}
@@ -118,7 +116,7 @@ final class Page_Search_Controller extends WP_REST_Controller {
 		$search    = trim( (string) $request['search'] );
 		$found     = '' === $search
 			? array_filter( $this->tree->children( 0, 0, self::CANDIDATES )['pages'], static fn( array $page ): bool => ! in_array( $page['id'], $exclude, true ) )
-			: $this->finder->titles( $search, self::CANDIDATES, $exclude );
+			: $this->tree->find( $search, self::CANDIDATES, $exclude );
 		$pages     = array_column( $found, null, 'id' ) + $this->tree->with_ancestors( array_column( $found, 'parent' ) );
 		$results   = array();
 

@@ -140,6 +140,7 @@ final class Tree_Test extends WP_UnitTestCase {
 
 		$this->assertSame( array( $hand, $handbook ), array_column( $this->tree->find( 'hand', 10 ), 'id' ) );
 		$this->assertSame( array( $handbook ), array_column( $this->tree->find( 'hand', 10, array( $hand ) ), 'id' ) );
+		$this->assertSame( array( $handbook ), array_column( $this->tree->find( 'book', 10 ), 'id' ), 'Finds text inside words.' );
 		$this->assertSame( array(), $this->tree->find( '%', 10 ) );
 	}
 

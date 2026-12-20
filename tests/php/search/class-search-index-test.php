@@ -121,20 +121,6 @@ final class Search_Index_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Titles are found as people type, those starting with the text first.
-	 */
-	public function test_finds_titles(): void {
-		$handbook = $this->create_page( 'Team handbook' );
-		$hand     = $this->create_page( 'Handover notes' );
-		$this->create_page( 'Roadmap', '<p>Handover in May.</p>' );
-		$this->index();
-
-		$this->assertSame( array( $hand, $handbook ), array_column( $this->finder->titles( 'hand', 10 ), 'id' ) );
-		$this->assertSame( array( $handbook ), array_column( $this->finder->titles( 'hand', 10, array( $hand ) ), 'id' ) );
-		$this->assertSame( array( 'id', 'parent', 'title', 'icon' ), array_keys( $this->finder->titles( 'team', 10 )[0] ) );
-	}
-
-	/**
 	 * Saving, trashing, restoring and deleting a page update its row.
 	 */
 	public function test_keeps_up_with_changes(): void {
@@ -177,7 +163,6 @@ final class Search_Index_Test extends WP_UnitTestCase {
 		$this->assertSame( '', Search_Index::boolean_query( '会議' ) );
 		$this->assertSame( array( $page_id ), $this->find( 'ux' )['ids'] );
 		$this->assertSame( array( $page_id ), $this->find( '会議' )['ids'] );
-		$this->assertSame( array( $page_id ), array_column( $this->finder->titles( 'ux', 10 ), 'id' ) );
 
 		update_option( Search_Index::STATE_OPTION, array( 'ready' => false ) + get_option( Search_Index::STATE_OPTION ) );
 		$this->assertSame( '', Search_Index::boolean_query( 'review' ) );
@@ -194,11 +179,9 @@ final class Search_Index_Test extends WP_UnitTestCase {
 		$lose_table = static fn( string $sql ): string => str_contains( $sql, 'MATCH (' ) ? str_replace( Search_Index::table(), Search_Index::table() . '_lost', $sql ) : $sql;
 		add_filter( 'query', $lose_table );
 		$found      = $this->find( 'bernetes' );
-		$titles     = $this->finder->titles( 'road', 10 );
 		remove_filter( 'query', $lose_table );
 
 		$this->assertSame( array( $page_id ), $found['ids'], 'Searches with LIKE, which matches inside words.' );
-		$this->assertSame( array( $page_id ), array_column( $titles, 'id' ) );
 		$this->assertTrue( Search_Index::is_ready() );
 		$this->assertTrue( $this->has_row( $page_id ) );
 	}

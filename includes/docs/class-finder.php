@@ -13,10 +13,9 @@ use WP_Query;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Finds pages by text, by the page they're in and by when they changed, and
- * by title as people type. Text goes through the search index when it can
- * answer, and through core's `LIKE` search otherwise. Callers check
- * capabilities.
+ * Finds pages by text, by the page they're in and by when they changed.
+ * Text goes through the search index when it can answer, and through core's
+ * `LIKE` search otherwise. Callers check capabilities.
  */
 final class Finder {
 
@@ -94,33 +93,6 @@ final class Finder {
 		return array(
 			'ids'   => array_map( 'intval', $query->posts ),
 			'total' => (int) $query->found_posts,
-		);
-	}
-
-	/**
-	 * Pages whose title has the text typed, those starting with it first.
-	 * Through the index, each word matches the start of a word in the title.
-	 *
-	 * @param string $search  Text typed.
-	 * @param int    $limit   Most pages to return.
-	 * @param int[]  $exclude Page IDs to leave out.
-	 * @return list<array{id: int, parent: int, title: string, icon: string}>
-	 */
-	public function titles( string $search, int $limit, array $exclude = array() ): array {
-		$query = Search_Index::boolean_query( $search );
-		$ids   = '' === $query ? null : $this->index->title_ids( $query, $search, $limit, $exclude );
-
-		if ( null === $ids ) {
-			return $this->tree->find( $search, $limit, $exclude );
-		}
-
-		$pages = $this->tree->get( $ids );
-
-		return array_values(
-			array_map(
-				static fn( int $id ): array => array_diff_key( $pages[ $id ], array( 'subpages' => true ) ),
-				array_filter( $ids, static fn( int $id ): bool => isset( $pages[ $id ] ) )
-			)
 		);
 	}
 

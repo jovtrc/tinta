@@ -269,44 +269,6 @@ final class Search_Index {
 	}
 
 	/**
-	 * Pages whose title has every word, those starting with the search first.
-	 *
-	 * @param string $query   Boolean query from `boolean_query()`.
-	 * @param string $search  Text typed.
-	 * @param int    $limit   Most pages to return.
-	 * @param int[]  $exclude Page IDs to leave out.
-	 * @return int[]|null Null when the table couldn't be searched.
-	 */
-	public function title_ids( string $query, string $search, int $limit, array $exclude = array() ): ?array {
-		global $wpdb;
-
-		$table   = self::table();
-		$exclude = array_filter( array_map( 'intval', $exclude ) );
-		$not_in  = $exclude ? ' AND p.ID NOT IN (' . implode( ',', $exclude ) . ')' : '';
-		$quiet   = $wpdb->suppress_errors();
-
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Searched as people type; $table is Tinta's, $not_in holds integers.
-		$ids = $wpdb->get_col(
-			$wpdb->prepare(
-				"SELECT p.ID FROM {$table} s
-				JOIN {$wpdb->posts} p ON p.ID = s.post_id
-				WHERE MATCH (s.title) AGAINST (%s IN BOOLEAN MODE) AND p.post_type = %s AND p.post_status = 'private'{$not_in}
-				ORDER BY CASE WHEN p.post_title LIKE %s THEN 0 ELSE 1 END, p.post_title, p.ID
-				LIMIT %d",
-				$query,
-				Post_Type::NAME,
-				$wpdb->esc_like( trim( $search ) ) . '%',
-				$limit
-			)
-		);
-		// phpcs:enable
-
-		$wpdb->suppress_errors( $quiet );
-
-		return self::failed() ? null : array_map( 'intval', $ids );
-	}
-
-	/**
 	 * Pages with every word in their title or text.
 	 *
 	 * @param string $query   Boolean query from `boolean_query()`.
