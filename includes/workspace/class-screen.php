@@ -92,12 +92,14 @@ final class Screen {
 	/**
 	 * Leaves the theme's styles out of the editor: they're the site's look (a
 	 * dark theme would make every page dark), not the workspace's. The theme's
-	 * palette, font sizes and layout widths stay, for blocks that use them.
+	 * palette, font sizes and layout widths stay, for blocks that use them, and
+	 * core's own block styles (quote, code, table borders) take the theme's place.
 	 */
 	public static function leave_out_theme_styles(): void {
 		add_filter( 'wp_theme_json_data_theme', static fn( WP_Theme_JSON_Data $data ): WP_Theme_JSON_Data => self::without_styles( $data, 'theme' ) );
 		add_filter( 'wp_theme_json_data_user', static fn( WP_Theme_JSON_Data $data ): WP_Theme_JSON_Data => self::without_styles( $data, 'custom' ) );
 		add_filter( 'wp_get_custom_css', '__return_empty_string' );
+		add_action( 'enqueue_block_assets', static fn() => wp_enqueue_style( 'wp-block-library-theme' ) );
 		remove_editor_styles();
 		wp_clean_theme_json_cache();
 	}

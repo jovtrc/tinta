@@ -72,6 +72,17 @@ final class Screen_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Core's block styles (quote, code, table borders) take the theme's place.
+	 */
+	public function test_editor_gets_core_block_styles(): void {
+		Screen::leave_out_theme_styles();
+
+		$settings = get_block_editor_settings( array(), new WP_Block_Editor_Context( array( 'name' => 'tinta/workspace' ) ) );
+
+		$this->assertStringContainsString( 'block-library/theme', $settings['__unstableResolvedAssets']['styles'] );
+	}
+
+	/**
 	 * CSS the workspace's editor gets.
 	 */
 	private function editor_css(): string {
