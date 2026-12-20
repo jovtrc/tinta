@@ -4,7 +4,7 @@ Tags: wiki, knowledge base, documentation, team, intranet
 Requires at least: 7.1
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.2.0
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -86,6 +86,14 @@ They stay in your database. Deleting the plugin removes its roles, settings and 
 6. On a phone, the sidebar opens as a drawer.
 
 == Changelog ==
+
+= 0.3.0 =
+* Import Markdown: **Import here…** in a page's menu, or the import button beside **Pages**, turns `.md` files into pages. In a `.zip`, folders become pages with subpages, and links between files become links between pages.
+* Export a page as Markdown from its menu, with its subpages in a `.zip`.
+* AI assistants can list, find, read, create, add to, change and move pages, in Markdown, through the [MCP Adapter](https://wordpress.org/plugins/mcp-adapter/) plugin. Each works as the person it signs in as: a Viewer's only reads.
+* A change made elsewhere, by an AI assistant or by someone else, shows on the page you have open, and a page you come back to opens in its latest version, so you never type over it.
+* Pages no longer take the theme's look in the editor: a dark theme made every page dark. They use WordPress's default editor styles, and blocks can still use the theme's colors and font sizes.
+* WP-CLI commands run right after Tinta is activated no longer stop at the setup wizard.
 
 = 0.2.0 =
 * Settings opens in one window, with tabs on the side: General, People and Profile. Members and Viewers see only Profile.
