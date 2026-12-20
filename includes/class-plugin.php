@@ -24,6 +24,8 @@ final class Plugin {
 		$mover     = new Docs\Mover( $tree );
 		$converter = new Markdown\Converter();
 		$page_data = new Abilities\Page_Data( $tree, $converter );
+		$index     = new Search\Search_Index();
+		$finder    = new Docs\Finder( $tree, $index );
 
 		( new Setup\Installer() )->register();
 		( new Setup\Setup_Redirect() )->register();
@@ -37,10 +39,11 @@ final class Plugin {
 		( new Docs\Read_Access() )->register();
 		( new Docs\Other_Roles() )->register();
 		$tree->register();
+		$index->register();
 		( new Cache\Tree_Pulse( $tree ) )->register();
 		( new Docs\Page_Pulse() )->register();
 		( new Rest\Tree_Controller( $tree ) )->register();
-		( new Rest\Page_Search_Controller( $tree ) )->register();
+		( new Rest\Page_Search_Controller( $tree, $finder ) )->register();
 		( new Rest\Lock_Controller() )->register();
 		( new Rest\Restore_Controller() )->register();
 		( new Rest\Move_Controller( $mover ) )->register();
@@ -57,7 +60,7 @@ final class Plugin {
 		( new Blocks\Registry() )->register();
 		( new Blocks\Allowlist() )->register();
 		( new Abilities\Registry(
-			new Abilities\Read_Abilities( $tree, new Docs\Finder( $tree ), $converter, $page_data ),
+			new Abilities\Read_Abilities( $tree, $finder, $converter, $page_data ),
 			new Abilities\Write_Abilities( $post_type, $pages, $mover, $converter, $page_data )
 		) )->register();
 	}

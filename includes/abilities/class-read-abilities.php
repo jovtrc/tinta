@@ -156,6 +156,7 @@ final class Read_Abilities {
 		}
 
 		$found = $this->finder->find( $filters );
+		$this->data->prime( $found['ids'] );
 
 		return array(
 			'total' => $found['total'],

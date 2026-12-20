@@ -278,6 +278,37 @@ final class Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Describing what's found takes the same queries for five pages as for twenty.
+	 */
+	public function test_finds_pages_without_a_query_per_page(): void {
+		global $wpdb;
+
+		$this->sign_in( Roles::MEMBER );
+		$notes = $this->create( 'Notes' );
+		for ( $i = 1; $i <= 20; $i++ ) {
+			$this->create( "Meeting {$i}", $notes, '📝', 'Agenda and decisions.' );
+		}
+
+		$queries = array();
+		foreach ( array( 5, 20 ) as $limit ) {
+			wp_cache_flush();
+			$before = $wpdb->num_queries;
+			$this->assertCount(
+				$limit,
+				$this->find_ids(
+					array(
+						'search' => 'meeting',
+						'limit'  => $limit,
+					)
+				)
+			);
+			$queries[] = $wpdb->num_queries - $before;
+		}
+
+		$this->assertSame( $queries[0], $queries[1] );
+	}
+
+	/**
 	 * Dates are compared in UTC, whatever the site's time zone.
 	 */
 	public function test_finds_pages_changed_since(): void {

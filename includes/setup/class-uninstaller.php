@@ -10,12 +10,13 @@ namespace Tinta\Setup;
 use Tinta\Docs\Tree;
 use Tinta\Rest\User_Prefs_Field;
 use Tinta\Roles\Roles;
+use Tinta\Search\Search_Index;
 use Tinta\Workspace\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Removes Tinta's roles, capabilities, settings, cache and people's
+ * Removes Tinta's roles, capabilities, settings, search table and people's
  * preferences from every site.
  *
  * Pages stay: they are the team's content, not plugin settings. People who
@@ -41,7 +42,7 @@ final class Uninstaller {
 		);
 
 		foreach ( $site_ids as $site_id ) {
-			switch_to_blog( $site_id ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.switch_to_blog_switch_to_blog -- Only roles and options change; no other site's hooks are needed.
+			switch_to_blog( $site_id ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.switch_to_blog_switch_to_blog -- Only roles, options and Tinta's table change; no other site's hooks are needed.
 			self::uninstall_site();
 			restore_current_blog();
 		}
@@ -59,6 +60,7 @@ final class Uninstaller {
 
 		Roles::uninstall();
 		delete_transient( Tree::LEGACY_CACHE_KEY );
+		Search_Index::uninstall();
 		delete_option( Tree::GENERATION_OPTION );
 		delete_option( Settings::OPTION );
 		delete_option( Installer::VERSION_OPTION );

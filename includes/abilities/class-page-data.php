@@ -11,6 +11,7 @@ use Tinta\Docs\Last_Editor;
 use Tinta\Docs\Post_Type;
 use Tinta\Docs\Tree;
 use Tinta\Markdown\Converter;
+use Tinta\Search\Search_Index;
 use Tinta\Workspace\Screen;
 use WP_Comment;
 use WP_Error;
@@ -50,6 +51,22 @@ final class Page_Data {
 			'modified' => (string) get_post_modified_time( 'Y-m-d\TH:i:s\Z', true, $page_id ),
 			'url'      => Screen::url( $page_id ),
 		);
+	}
+
+	/**
+	 * Loads pages, their meta and the pages they're inside into the cache in a
+	 * few queries, so describing each one doesn't cost queries of its own.
+	 *
+	 * @param int[] $ids Page IDs.
+	 */
+	public function prime( array $ids ): void {
+		$with_meta = true;
+
+		for ( $level = 0; $ids && $level <= Post_Type::MAX_DEPTH; $level++ ) {
+			_prime_post_caches( $ids, false, $with_meta );
+			$with_meta = false;
+			$ids       = array_diff( array_unique( array_map( static fn( int $id ): int => (int) get_post_field( 'post_parent', $id ), $ids ) ), array( 0 ) );
+		}
 	}
 
 	/**
@@ -123,10 +140,9 @@ final class Page_Data {
 	 * @param string $search  Text searched, or an empty string.
 	 */
 	public function excerpt( int $page_id, string $search ): string {
-		$content = (string) preg_replace( '#</(?:td|th|li|p|h[1-6])>|<br#', ' $0', get_post_field( 'post_content', $page_id, 'raw' ) );
-		$text    = trim( (string) preg_replace( '/\s+/u', ' ', self::text( wp_strip_all_tags( $content ) ) ) );
-		$term    = preg_quote( trim( $search, " \"\n" ), '/' );
-		$start   = $term && preg_match( "/(?:^|(?<=\\s)).{0,60}{$term}/iu", $text, $found, PREG_OFFSET_CAPTURE ) ? (int) $found[0][1] : 0;
+		$text  = Search_Index::plain_text( (string) get_post_field( 'post_content', $page_id, 'raw' ) );
+		$term  = preg_quote( trim( $search, " \"\n" ), '/' );
+		$start = $term && preg_match( "/(?:^|(?<=\\s)).{0,60}{$term}/iu", $text, $found, PREG_OFFSET_CAPTURE ) ? (int) $found[0][1] : 0;
 
 		return ( $start ? '…' : '' ) . wp_html_excerpt( substr( $text, $start ), self::EXCERPT_LENGTH, '…' );
 	}

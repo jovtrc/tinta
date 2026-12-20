@@ -20,3 +20,7 @@ tests_add_filter(
 );
 
 require $tinta_tests_dir . '/includes/bootstrap.php';
+
+// Tests run inside transactions, and a FULLTEXT index only sees committed
+// rows: searches use LIKE unless a test turns the index on and commits.
+delete_option( Tinta\Search\Search_Index::STATE_OPTION );

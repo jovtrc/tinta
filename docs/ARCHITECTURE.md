@@ -44,18 +44,19 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 |---|---|---|
 | `Tinta\Plugin` | `includes/class-plugin.php` | Bootstrap; wires hooks on `plugins_loaded` |
 | `Tinta\Setup\Setup_Redirect` | `includes/setup/class-setup-redirect.php` | After activation, sends the administrator who did it to the workspace, where the setup wizard opens (once; not for bulk or network activation, WP-CLI, or when setup is done) |
-| `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); a site's first install starts workspace mode off when the site already publishes content; on delete, removes roles, caps, settings and people's preferences on every site — pages stay. Upgrades and deletion also drop the whole-tree cache versions before 0.4 kept (`tinta_tree`) |
+| `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); a site's first install starts workspace mode off when the site already publishes content; creates and fills the search table; on delete, removes roles, caps, settings, the search table and people's preferences on every site — pages stay. Upgrades and deletion also drop the whole-tree cache versions before 0.4 kept (`tinta_tree`) |
 | `Tinta\Setup\Wizard` | `includes/setup/class-wizard.php` | Wizard state, sample content |
 | `Tinta\Docs\Post_Type` | `includes/docs/class-post-type.php` | CPT, `_tinta_icon` meta, depth check, revisions cap |
 | `Tinta\Docs\Pages` | `includes/docs/class-pages.php` | Creates and changes pages outside the editor (imports, abilities), with the workspace's rules: private, last among siblings, depth, locks; keeps the versions before and after in revisions |
-| `Tinta\Docs\Finder` | `includes/docs/class-finder.php` | Finds pages by text, by the page they're in and by when they changed |
+| `Tinta\Docs\Finder` | `includes/docs/class-finder.php` | Finds pages by text, by the page they're in and by when they changed, and by title as people type: through the search index when it can answer, with `LIKE` otherwise |
+| `Tinta\Search\Search_Index` | `includes/search/class-search-index.php` | The full-text search table: filled in batches, kept up to date on save, trash and delete, searched in boolean mode |
 | `Tinta\Docs\Page_Pulse` | `includes/docs/class-page-pulse.php` | When the open page last changed, over Heartbeat |
 | `Tinta\Docs\Private_Status` | `includes/docs/class-private-status.php` | Every page `private`; no "Private:" title prefix; trash restores to `private` |
 | `Tinta\Docs\Subtree_Trash` | `includes/docs/class-subtree-trash.php` | Cascade trash (`_tinta_trashed_with`), restore and delete, in steps for big subtrees; only admins delete for good |
 | `Tinta\Rest\Restore_Controller` | `includes/rest/class-restore-controller.php` | `POST tinta/v1/docs/{id}/restore` |
 | `Tinta\Docs\Last_Editor` | `includes/docs/class-last-editor.php` | Records `_edit_last` on title, content or icon changes (core sets it only on classic screens); `last_editor` REST field |
 | `Tinta\Docs\Revisions` | `includes/docs/class-revisions.php` | Revision snapshots (one per author per 10 min), 10 kept; `snapshot()` saves one at once |
-| `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Reads the tree straight from `post_parent`: levels, branches, subtrees, ancestors, title search; the tree generation |
+| `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Reads the tree straight from `post_parent`: levels, branches, subtrees, ancestors, title search with `LIKE`; the tree generation |
 | `Tinta\Roles\Roles` | `includes/roles/class-roles.php` | Member and Viewer roles, caps; their names in the site's language wherever WordPress shows role names |
 | `Tinta\Workspace\Screen` | `includes/workspace/class-screen.php` | Workspace screen: block-editor setup, preloads, assets (§2); page edit/preview links and core's page screens lead to it; `tinta-fullscreen` body class for people in fullscreen mode |
 | `Tinta\Workspace\Settings` | `includes/workspace/class-settings.php` | `tinta_settings` (workspace mode, revisions, setup done, pages pinned for everyone) and core's `default_role` in `wp/v2/settings` |
@@ -89,7 +90,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Sharing\Share` (0.6) | `includes/sharing/class-share.php` | Share/unshare a subtree; inherit on create and move |
 | `Tinta\Sharing\Public_View` (0.6) | `includes/sharing/class-public-view.php` | Public URL, minimal template, `noindex` |
 
-No custom tables.
+Custom tables only as derived indexes: each is rebuilt from posts and meta, never the source of truth, so losing one loses nothing. Today there's one, the search table (§4 Scale). Only Tinta's PHP reads it, after the same capability checks as the pages; no route exposes it.
 
 ### Data layout
 
@@ -108,6 +109,8 @@ No custom tables.
 | option | `tinta_settings` (autoload) | Workspace mode, revisions kept, setup done, `pinned[]` (pages pinned for everyone, at most 50); new users' role is core's `default_role` |
 | option | `tinta_tree_generation` (autoload) | Bumped on every tree change |
 | option | `tinta_version` | Upgrade routines |
+| table | `{prefix}tinta_search` | Search index, per site: `post_id`, `title`, `body` (text without markup), FULLTEXT on `title` and on `title, body`. Private pages only; derived, rebuilt when its version changes |
+| option | `tinta_search_index` (autoload) | The search table's version, how far filling it got, whether it's full, and the shortest word the database indexes |
 | core options | `blogname`, `site_icon` | Workspace name and icon |
 
 ### Markdown (decided 2026-12-14)
@@ -143,7 +146,10 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 ### Scale (decided 2026-12-20)
 - Levels: 100 pages per request (`offset` for the rest); the first request brings the top level, the levels the person keeps expanded, the open page's branch, and the pinned and recent pages. It's preloaded with the screen.
 - Order: `menu_order` spaced 1024 apart. A move takes the number halfway between its new neighbours; only when there's none left are that parent's pages spread out again, in chunked `UPDATE … CASE` queries (no window functions: Playground runs on SQLite).
-- Title search (⌘K, Move to…): `LIKE` on titles, starting matches first, with each result's path. Full-text search comes with its own table (#57).
+- Search: the `{prefix}tinta_search` table with FULLTEXT indexes, searched in boolean mode, every word required and matched from its start (`+word*`), phrases in quotes as written. Text (`tinta/find-pages`) ranks title matches first; titles (⌘K, Move to…) put titles starting with the text first, each with its path. With 50,000 pages, full-text search drops from 0.6–0.8 s with `LIKE` to under 15 ms.
+- The search falls back to `LIKE` (core's search for text, titles in `Tree::find`) where the index can't answer: on SQLite (Playground), for words shorter than the database indexes (3 letters on InnoDB) or on InnoDB's stopword list, for scripts written without spaces (Chinese, Japanese, Thai), and until the table is full.
+- Filling: installing or upgrading creates the table (`dbDelta`) and fills it 200 pages at a time — the first batch in the request, the rest in WP-Cron runs of up to 20 s (`tinta_fill_search_index`). A deleted network site's table goes with it (`wpmu_drop_tables`).
+- Search results load their pages, meta and ancestors into the cache first, so describing each one costs no queries of its own.
 - Trash: a page and up to 100 of its subpages move in the request; the rest go in WP-Cron runs of up to 20 s (`tinta_continue_subtree_trash`), deepest pages first so what's left stays connected. Restore goes top-down. Every page still goes through `wp_trash_post()` / `wp_untrash_post()`, so other plugins' hooks run.
 - The browser keeps only what it loaded: pages by ID and levels by parent. Checks that need a whole subtree (how deep it goes, how many pages it has) ask `tinta/v1/tree/{id}`.
 
@@ -327,7 +333,7 @@ tinta/
 ├── .wp-env.json, .wp-env.test.json
 ├── includes/                    PHP, class-*.php
 │   ├── class-plugin.php
-│   └── blocks/ cache/ docs/ markdown/ rest/ roles/ setup/ transfer/ workspace/
+│   └── abilities/ blocks/ cache/ docs/ markdown/ rest/ roles/ search/ setup/ transfer/ workspace/
 ├── src/                         TypeScript
 │   └── admin-colors/ app/ editor/ notes/ blocks/ types/
 ├── tests/
@@ -354,4 +360,5 @@ tinta/
 | Multisite admins lack `unfiltered_html` | High | Med | kses-safe blocks; tests as a non-super-admin |
 | Plugin conflicts | High | Med | Wizard warns; docs |
 | wp.org review rejects a behaviour | Low | High | Reversible with one switch, shown by the wizard right after activation; a site that already publishes content starts with workspace mode off, and turning it on warns how many posts and pages it hides; Plugin Check in CI |
-| Thousands of pages | High | Med | Levels load 100 pages at a time; no request reads the whole tree; moves change one page; big trashes finish in WP-Cron |
+| Thousands of pages | High | Med | Levels load 100 pages at a time; no request reads the whole tree; moves change one page; big trashes finish in WP-Cron; search goes through a FULLTEXT table |
+| The search table drifts from the pages, or is lost (a direct database edit, a site copied without it) | Low | Med | The table is derived: a new version rebuilds it, and searches still check each page's status in `posts`. A search that fails falls back to `LIKE` and creates and fills the table again |

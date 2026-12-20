@@ -9,6 +9,7 @@ namespace Tinta\Setup;
 
 use Tinta\Docs\Tree;
 use Tinta\Roles\Roles;
+use Tinta\Search\Search_Index;
 use Tinta\Workspace\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -40,9 +41,9 @@ final class Installer {
 	}
 
 	/**
-	 * Adds roles and capabilities, then records the version. A site's first
-	 * install also picks whether workspace mode starts on; an update drops the
-	 * whole-tree cache older versions kept.
+	 * Adds roles and capabilities and the search table, then records the
+	 * version. A site's first install also picks whether workspace mode starts
+	 * on; an update drops the whole-tree cache older versions kept.
 	 */
 	public static function install(): void {
 		if ( false === get_option( self::VERSION_OPTION ) ) {
@@ -51,6 +52,7 @@ final class Installer {
 
 		delete_transient( Tree::LEGACY_CACHE_KEY );
 		Roles::install();
+		Search_Index::install();
 		update_option( self::VERSION_OPTION, TINTA_VERSION, true );
 	}
 }
