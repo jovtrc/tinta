@@ -44,12 +44,15 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 |---|---|---|
 | `Tinta\Plugin` | `includes/class-plugin.php` | Bootstrap; wires hooks on `plugins_loaded` |
 | `Tinta\Setup\Setup_Redirect` | `includes/setup/class-setup-redirect.php` | After activation, sends the administrator who did it to the workspace, where the setup wizard opens (once; not for bulk or network activation, WP-CLI, or when setup is done) |
-| `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); a site's first install starts workspace mode off when the site already publishes content; creates and fills the search table; on delete, removes roles, caps, settings, the search table and people's preferences on every site — pages stay. Upgrades and deletion also drop the whole-tree cache versions before 0.4 kept (`tinta_tree`) |
+| `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); a site's first install starts workspace mode off when the site already publishes content; creates and fills the search and values tables; on delete, removes roles, caps, settings, the search and values tables and people's preferences on every site — pages and their values stay. Upgrades and deletion also drop the whole-tree cache versions before 0.4 kept (`tinta_tree`) |
 | `Tinta\Setup\Wizard` | `includes/setup/class-wizard.php` | Wizard state, sample content |
 | `Tinta\Docs\Post_Type` | `includes/docs/class-post-type.php` | CPT, `_tinta_icon` meta, depth check, revisions cap |
 | `Tinta\Docs\Pages` | `includes/docs/class-pages.php` | Creates and changes pages outside the editor (imports, abilities), with the workspace's rules: private, last among siblings, depth, locks; keeps the versions before and after in revisions |
 | `Tinta\Docs\Finder` | `includes/docs/class-finder.php` | Finds pages by text, by the page they're in and by when they changed: through the search index when it can answer, with `LIKE` otherwise |
 | `Tinta\Search\Search_Index` | `includes/search/class-search-index.php` | The full-text search table: filled in batches, kept up to date on save, trash and delete, searched in boolean mode |
+| `Tinta\Databases\Schema` | `includes/databases/class-schema.php` | A database's properties (`_tinta_database`): eight types, ids that never change, keys for the values table, options with ids, colors and status groups; checks and saves them. Read-only through core REST |
+| `Tinta\Databases\Values` | `includes/databases/class-values.php` | A row's values (`_tinta_values`): checked against its database's properties on core REST saves and kept in one form per type; read by each property's current type, so changing a type rewrites nothing |
+| `Tinta\Databases\Values_Index` | `includes/databases/class-values-index.php` | The values table: one row per value, kept up to date on value and property changes, saves, moves, trash and delete; filled in batches |
 | `Tinta\Docs\Page_Pulse` | `includes/docs/class-page-pulse.php` | When the open page last changed, over Heartbeat |
 | `Tinta\Docs\Private_Status` | `includes/docs/class-private-status.php` | Every page `private`; no "Private:" title prefix; trash restores to `private` |
 | `Tinta\Docs\Subtree_Trash` | `includes/docs/class-subtree-trash.php` | Cascade trash (`_tinta_trashed_with`), restore and delete, in steps for big subtrees; only admins delete for good |
@@ -72,7 +75,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Docs\Read_Access` | `includes/docs/class-read-access.php` | Reading a page takes `read_private_tinta_docs`, authors included |
 | `Tinta\Docs\Other_Roles` | `includes/docs/class-other-roles.php` | Keeps pages' files and notes out of other roles' media library and comment queries |
 | `Tinta\Rest\Move_Controller` | `includes/rest/class-move-controller.php` | `POST tinta/v1/docs/{id}/move` |
-| `Tinta\Docs\Mover` | `includes/docs/class-mover.php` | Move checks (cycles, depth) and sparse sibling order (renumbers one parent's pages only when there's no room); only `post_parent`/`menu_order` change |
+| `Tinta\Docs\Mover` | `includes/docs/class-mover.php` | Move checks (cycles, depth) and sparse sibling order (renumbers one parent's pages only when there's no room); only `post_parent`/`menu_order` change, so it fires `tinta_moved_page` and `tinta_renumbered_pages` instead of core's save hooks |
 | `Tinta\Rest\Lock_Controller` | `includes/rest/class-lock-controller.php` | `POST`/`DELETE tinta/v1/docs/{id}/lock` |
 | `Tinta\Rest\User_Prefs_Field` | `includes/rest/class-user-prefs-field.php` | `tinta_prefs` field on `wp/v2/users/me` |
 | `Tinta\Rest\Profile_Fields` | `includes/rest/class-profile-fields.php` | Core's `admin_color` user meta in REST (edit context), and the `tinta_email_change` field: a new email waits for core's confirmation (`send_confirmation_on_profile_email()`, which reads `$_POST`) |
@@ -90,7 +93,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Sharing\Share` (0.6) | `includes/sharing/class-share.php` | Share/unshare a subtree; inherit on create and move |
 | `Tinta\Sharing\Public_View` (0.6) | `includes/sharing/class-public-view.php` | Public URL, minimal template, `noindex` |
 
-Custom tables only as derived indexes: each is rebuilt from posts and meta, never the source of truth, so losing one loses nothing. Today there's one, the search table (§4 Scale). Only Tinta's PHP reads it, after the same capability checks as the pages; no route exposes it.
+Custom tables only as derived indexes: each is rebuilt from posts and meta, never the source of truth, so losing one loses nothing. Today there are two, the search table and the values table (§4 Scale). Only Tinta's PHP reads them, after the same capability checks as the pages; no route exposes them.
 
 ### Data layout
 
@@ -102,6 +105,8 @@ Custom tables only as derived indexes: each is rebuilt from posts and meta, neve
 | `postmeta` | `_tinta_share_root`, `_tinta_indexable` (0.6) | The page sharing was turned on from; search-engine opt-in |
 | `postmeta` | `_edit_lock`, `_edit_last`, `_wp_trash_meta_*` | Core: locks, last editor (Tinta records it on REST saves), trash |
 | `postmeta` | `_tinta_trashed_with` | Set on subpages trashed along with a page, so they come back with it |
+| `postmeta` | `_tinta_database` | Makes a page a database: `{version, properties[{id, key, name, type, options[{id, name, color, group}]}], next_key, next_option, retired[]}`. Types: status, select, multi_select, person, date, number, checkbox, text. Ids are slugs that never change, and a removed one is never given out again; up to 50 properties and 200 options each |
+| `postmeta` | `_tinta_values` | A row's values by property id: an option id (status, select), option ids (multi_select), user IDs (person), `YYYY-MM-DD` or `YYYY-MM-DDThh:mm` (date), a number, `true`/`false` (checkbox), text up to 2,000 characters. A row is a private page right inside a database |
 | `comments` | `comment_type = note` | Notes (core's data, Tinta's UI) |
 | block attributes | `metadata.noteId` | Links a note thread to a block (core's format) |
 | user option | `tinta_prefs` | `pinned[]`, `recent[10]`, `expanded[]`, `emojis[]`, `fullscreen` — per user, per site |
@@ -111,6 +116,8 @@ Custom tables only as derived indexes: each is rebuilt from posts and meta, neve
 | option | `tinta_version` | Upgrade routines |
 | table | `{prefix}tinta_search` | Search index, per site: `post_id`, `title`, `body` (text without markup), FULLTEXT on `title` and on `title, body`. Private pages only; derived, rebuilt when its version changes |
 | option | `tinta_search_index` (autoload) | The search table's version, how far filling it got, whether it's full, and the shortest word the database indexes |
+| table | `{prefix}tinta_values` | Values index, per site: `post_id`, `database_id`, `property` (the property's key; 0 marks a row, with its position in `value_num`), `value_int`, `value_num`, `value_text` (the first 191 characters); keyed by database, property and value. Private rows only; derived, rebuilt when its version changes |
+| option | `tinta_values_index` (autoload) | The values table's version, and the databases still being filled with how far each got |
 | core options | `blogname`, `site_icon` | Workspace name and icon |
 
 ### Markdown (decided 2026-12-14)
@@ -151,6 +158,8 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 - Text search falls back to core's `LIKE` search where the index can't answer: on SQLite (Playground), for words shorter than the database indexes (3 letters on InnoDB) or on InnoDB's stopword list, for scripts written without spaces (Chinese, Japanese, Thai), and until the table is full.
 - Filling: installing or upgrading creates the table (`dbDelta`) and fills it 200 pages at a time — the first batch in the request, the rest in WP-Cron runs of up to 20 s (`tinta_fill_search_index`). A deleted network site's table goes with it (`wpmu_drop_tables`).
 - Search results load their pages, meta and ancestors into the cache first, so describing each one costs no queries of its own.
+- Database values: the source is one JSON meta per row (`_tinta_values`); `{prefix}tinta_values` repeats them one row per value, so filtering, sorting and counting a database's rows reads one index. On 20,000 rows, filters and counts take 1–6 ms there, against 50–86 ms with a meta per property and `meta_query` (700 ms sorted by date) and 16–40 ms with taxonomies, which can't sort by value. Options and checkboxes go in `value_int` (checkboxes only when checked), multi-select options and people one row each, dates in `value_num` as `YYYYMMDDhhmm`, numbers in `value_num`, text in `value_text`.
+- Filling the values table works like the search table: 1,000 rows at a time, the first batch in the request, the rest in WP-Cron (`tinta_fill_values_index`). Changing a database's properties fills its part again; until that's done, `Values_Index::is_ready()` is false for it. Changing a property's type rewrites no meta: values are read by the type the property has now.
 - Trash: a page and up to 100 of its subpages move in the request; the rest go in WP-Cron runs of up to 20 s (`tinta_continue_subtree_trash`), deepest pages first so what's left stays connected. Restore goes top-down. Every page still goes through `wp_trash_post()` / `wp_untrash_post()`, so other plugins' hooks run.
 - The browser keeps only what it loaded: pages by ID and levels by parent. Checks that need a whole subtree (how deep it goes, how many pages it has) ask `tinta/v1/tree/{id}`.
 
@@ -178,7 +187,7 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 
 | Endpoint | Used for |
 |---|---|
-| `wp/v2/tinta-docs` (+ `/autosaves`, `/revisions`) | Page CRUD, autosave, revisions, full-text search (`?search=&status=private`, Members and Admins) |
+| `wp/v2/tinta-docs` (+ `/autosaves`, `/revisions`) | Page CRUD, autosave, revisions, full-text search (`?search=&status=private`, Members and Admins); a row's values in `meta._tinta_values` (reads show the values that fit the properties now; writes are checked against the database, take options by id or name, and change only the values sent, null clearing one), a database's properties in `meta._tinta_database` (read-only) |
 | `wp/v2/comments?type=note` | Notes and replies |
 | `wp/v2/users` | People list, @mentions |
 | `wp/v2/users/me` + field `tinta_prefs` | Pinned, recent, expanded, emojis, fullscreen mode |
@@ -334,7 +343,7 @@ tinta/
 ├── .wp-env.json, .wp-env.test.json
 ├── includes/                    PHP, class-*.php
 │   ├── class-plugin.php
-│   └── abilities/ blocks/ cache/ docs/ markdown/ rest/ roles/ search/ setup/ transfer/ workspace/
+│   └── abilities/ blocks/ cache/ databases/ docs/ markdown/ rest/ roles/ search/ setup/ transfer/ workspace/
 ├── src/                         TypeScript
 │   └── admin-colors/ app/ editor/ notes/ blocks/ types/
 ├── tests/
@@ -363,3 +372,4 @@ tinta/
 | wp.org review rejects a behaviour | Low | High | Reversible with one switch, shown by the wizard right after activation; a site that already publishes content starts with workspace mode off, and turning it on warns how many posts and pages it hides; Plugin Check in CI |
 | Thousands of pages | High | Med | Levels load 100 pages at a time; no request reads the whole tree; moves change one page; big trashes finish in WP-Cron; search goes through a FULLTEXT table |
 | The search table drifts from the pages, or is lost (a direct database edit, a site copied without it) | Low | Med | The table is derived: a new version rebuilds it, and searches still check each page's status in `posts`. A search that fails falls back to `LIKE` and creates and fills the table again |
+| The values table drifts from the rows' meta (a direct database edit, a write that skips WordPress's hooks) | Low | Med | Derived: a new version rebuilds it, and the values stay in meta. It follows meta changes, saves, the tree's own move actions, trash and delete; core moving subpages up when a page is deleted for good is handled too |

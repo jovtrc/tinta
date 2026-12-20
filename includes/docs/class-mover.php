@@ -16,6 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * leave room between them, so a move writes only the moved page; siblings are
  * renumbered only when there's no room left. Only `post_parent` and
  * `menu_order` change: moving a page isn't an edit, so its modified date stays.
+ * Since core's save hooks don't run, `tinta_moved_page` and
+ * `tinta_renumbered_pages` tell what changed.
  */
 final class Mover {
 
@@ -94,6 +96,13 @@ final class Mover {
 		);
 		clean_post_cache( $page_id );
 		$this->tree->bump();
+
+		/**
+		 * Fires after a page moved to a new parent or position.
+		 *
+		 * @param int $page_id Moved page.
+		 */
+		do_action( 'tinta_moved_page', $page_id );
 	}
 
 	/**
@@ -144,11 +153,14 @@ final class Mover {
 		);
 		$ids = array_map( 'intval', $ids );
 
+		$orders = array();
+
 		foreach ( array_chunk( $ids, self::RENUMBER_BATCH, true ) as $batch ) {
 			$cases = '';
 
 			foreach ( $batch as $index => $id ) {
-				$cases .= sprintf( ' WHEN %d THEN %d', $id, ( $index + 1 ) * Tree::GAP );
+				$orders[ $id ] = ( $index + 1 ) * Tree::GAP;
+				$cases        .= sprintf( ' WHEN %d THEN %d', $id, $orders[ $id ] );
 			}
 
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Built from integers only; one query per batch instead of one per page.
@@ -157,6 +169,14 @@ final class Mover {
 
 		wp_cache_delete_multiple( $ids, 'posts' );
 		wp_cache_set_posts_last_changed();
+
+		/**
+		 * Fires after a parent's pages were spread out again.
+		 *
+		 * @param int             $parent_id Parent whose pages were renumbered.
+		 * @param array<int, int> $orders    New position of each page, by ID.
+		 */
+		do_action( 'tinta_renumbered_pages', $parent_id, $orders );
 	}
 
 	/**

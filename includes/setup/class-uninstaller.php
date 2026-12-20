@@ -7,6 +7,7 @@
 
 namespace Tinta\Setup;
 
+use Tinta\Databases\Values_Index;
 use Tinta\Docs\Tree;
 use Tinta\Rest\User_Prefs_Field;
 use Tinta\Roles\Roles;
@@ -16,8 +17,8 @@ use Tinta\Workspace\Settings;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Removes Tinta's roles, capabilities, settings, search table and people's
- * preferences from every site.
+ * Removes Tinta's roles, capabilities, settings, search and values tables and
+ * people's preferences from every site.
  *
  * Pages stay: they are the team's content, not plugin settings. People who
  * were Members or Viewers keep that role name, with no capabilities, until
@@ -61,6 +62,7 @@ final class Uninstaller {
 		Roles::uninstall();
 		delete_transient( Tree::LEGACY_CACHE_KEY );
 		Search_Index::uninstall();
+		Values_Index::uninstall();
 		delete_option( Tree::GENERATION_OPTION );
 		delete_option( Settings::OPTION );
 		delete_option( Installer::VERSION_OPTION );

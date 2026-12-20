@@ -40,6 +40,9 @@ final class Plugin {
 		( new Docs\Other_Roles() )->register();
 		$tree->register();
 		$index->register();
+		( new Databases\Schema() )->register();
+		( new Databases\Values() )->register();
+		( new Databases\Values_Index() )->register();
 		( new Cache\Tree_Pulse( $tree ) )->register();
 		( new Docs\Page_Pulse() )->register();
 		( new Rest\Tree_Controller( $tree ) )->register();
