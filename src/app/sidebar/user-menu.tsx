@@ -1,6 +1,6 @@
 /**
- * The sidebar's footer: the signed-in person's menu (profile, WP Admin for
- * administrators, log out) and Settings.
+ * The sidebar's footer: the signed-in person's menu (fullscreen mode outside
+ * workspace mode, profile, WP Admin for administrators, log out) and Settings.
  */
 import {
 	Button,
@@ -13,6 +13,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { cog, external } from '@wordpress/icons';
 
 import { config } from '../config';
+import { FullscreenMenuItem } from '../fullscreen-mode';
 import { store as uiStore } from '../store/ui';
 
 /**
@@ -59,28 +60,39 @@ export function UserMenu() {
 				popoverProps={ { placement: 'top-start' } }
 			>
 				{ () => (
-					<MenuGroup>
-						<MenuItem onClick={ () => openDialog( 'profile' ) }>
-							{ __( 'Your profile', 'tinta' ) }
-						</MenuItem>
-						{ config.canManage && (
+					<>
+						{ ! config.workspaceMode && (
+							<MenuGroup>
+								<FullscreenMenuItem />
+							</MenuGroup>
+						) }
+						<MenuGroup>
+							<MenuItem onClick={ () => openDialog( 'profile' ) }>
+								{ __( 'Your profile', 'tinta' ) }
+							</MenuItem>
+							{ config.canManage && (
+								<MenuItem
+									onClick={ () =>
+										window.location.assign(
+											config.links.admin
+										)
+									}
+									icon={ external }
+								>
+									{ __( 'WP Admin', 'tinta' ) }
+								</MenuItem>
+							) }
 							<MenuItem
 								onClick={ () =>
-									window.location.assign( config.links.admin )
+									window.location.assign(
+										config.links.logout
+									)
 								}
-								icon={ external }
 							>
-								{ __( 'WP Admin', 'tinta' ) }
+								{ __( 'Log out', 'tinta' ) }
 							</MenuItem>
-						) }
-						<MenuItem
-							onClick={ () =>
-								window.location.assign( config.links.logout )
-							}
-						>
-							{ __( 'Log out', 'tinta' ) }
-						</MenuItem>
-					</MenuGroup>
+						</MenuGroup>
+					</>
 				) }
 			</DropdownMenu>
 			<Button

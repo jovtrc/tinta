@@ -14,12 +14,15 @@ body.tinta-workspace-screen {
 	}
 }
 
-// Workspace mode: the workspace fills the window; admin menu and toolbar hide.
-html.wp-toolbar:has(body.tinta-workspace-mode.tinta-workspace-screen) {
+// Workspace mode and fullscreen mode: the workspace fills the window, and the
+// admin menu and toolbar hide.
+html.wp-toolbar:has(body.tinta-workspace-mode.tinta-workspace-screen),
+html.wp-toolbar:has(body.tinta-fullscreen.tinta-workspace-screen) {
 	padding-top: 0;
 }
 
-body.tinta-workspace-mode.tinta-workspace-screen {
+body.tinta-workspace-mode.tinta-workspace-screen,
+body.tinta-fullscreen.tinta-workspace-screen {
 
 	#adminmenumain,
 	#wpadminbar {

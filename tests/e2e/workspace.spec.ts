@@ -1334,6 +1334,54 @@ test.describe( 'Settings', () => {
 	} );
 } );
 
+test.describe( 'Fullscreen mode', () => {
+	test.afterEach( async ( { requestUtils } ) => {
+		await requestUtils.rest( {
+			method: 'POST',
+			path: '/wp/v2/users/me',
+			data: { tinta_prefs: { fullscreen: false } },
+		} );
+	} );
+
+	test( 'hides the admin menu and toolbar, and stays on', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const adminMenu = page.locator( '#adminmenuwrap' );
+		const isSaved = async () =>
+			(
+				await requestUtils.rest< {
+					tinta_prefs: { fullscreen: boolean };
+				} >( {
+					path: '/wp/v2/users/me',
+					params: { context: 'edit', _fields: 'tinta_prefs' },
+				} )
+			).tinta_prefs.fullscreen;
+
+		await admin.visitAdminPage( 'admin.php', 'page=tinta' );
+		await expect( adminMenu ).toBeVisible();
+
+		await page.getByRole( 'button', { name: 'Your account' } ).click();
+		await page
+			.getByRole( 'menuitemcheckbox', { name: 'Fullscreen mode' } )
+			.click();
+		await expect( adminMenu ).toBeHidden();
+		await expect( page.locator( '#wpadminbar' ) ).toBeHidden();
+		await expect.poll( isSaved ).toBe( true );
+
+		await page.reload();
+		await expect(
+			page.getByRole( 'button', { name: 'Your account' } )
+		).toBeVisible();
+		await expect( adminMenu ).toBeHidden();
+
+		await page.keyboard.press( 'ControlOrMeta+Shift+Alt+F' );
+		await expect( adminMenu ).toBeVisible();
+		await expect.poll( isSaved ).toBe( false );
+	} );
+} );
+
 test.describe( 'Mobile', () => {
 	test.use( { viewport: { width: 390, height: 844 } } );
 

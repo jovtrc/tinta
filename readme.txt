@@ -26,6 +26,7 @@ Tinta turns a WordPress site into a private wiki for your team. Write docs, note
 * Two roles: Members read and write every page, Viewers only read.
 * Settings in one window: administrators invite people as Members or Viewers, and everyone edits their own name, email, password and color scheme.
 * Workspace mode: everyone lands in the workspace after logging in, and the site becomes private. It starts on, unless the site already has published posts or pages.
+* Fullscreen mode: with workspace mode off, anyone can hide the WordPress menu and toolbar to give the workspace the whole window.
 * Follows each person's admin color scheme. Works with a keyboard and screen readers, on mobile, in right-to-left languages, and on multisite (each site has its own workspace).
 
 = Privacy =

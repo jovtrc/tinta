@@ -1,7 +1,7 @@
 /**
  * ⌘K commands in core's command palette: find a page by title, create a page
- * or a subpage, import and export, pin the open page, open the trash or settings, and show or
- * hide the sidebar. In workspace mode the palette keeps only these: core's
+ * or a subpage, import and export, pin the open page, open the trash or settings, show or
+ * hide the sidebar, and enter or exit fullscreen mode (outside workspace mode). In workspace mode the palette keeps only these: core's
  * commands lead to admin screens and editor panels workspace mode hides.
  */
 import {
@@ -17,6 +17,7 @@ import {
 	cog,
 	download,
 	drawerLeft,
+	fullscreen as fullscreenIcon,
 	page as pageIcon,
 	plus,
 	starEmpty,
@@ -26,6 +27,7 @@ import {
 } from '@wordpress/icons';
 
 import { config, MAX_DEPTH } from './config';
+import { useFullscreen } from './fullscreen-mode';
 import { useSidebar } from './sidebar/use-sidebar';
 import { store as workspaceStore, type TreePage } from './store';
 import { store as prefsStore } from './store/prefs';
@@ -56,6 +58,7 @@ export function WorkspaceCommands( {
 	const createPage = useCreatePage( onOpen );
 	const exportPage = useExportPage();
 	const sidebar = useSidebar();
+	const fullscreen = useFullscreen();
 	useOnlyTintaCommands( config.workspaceMode );
 	const { openDialog } = useDispatch( uiStore );
 	const { togglePin } = useDispatch( prefsStore );
@@ -158,6 +161,19 @@ export function WorkspaceCommands( {
 		callback: ( { close } ) => {
 			close();
 			sidebar.setOpen( ! sidebar.isOpen );
+		},
+	} );
+
+	useCommand( {
+		name: 'tinta/toggle-fullscreen',
+		label: fullscreen.isFullscreen
+			? __( 'Exit fullscreen mode', 'tinta' )
+			: __( 'Enter fullscreen mode', 'tinta' ),
+		icon: fullscreenIcon,
+		disabled: config.workspaceMode,
+		callback: ( { close } ) => {
+			close();
+			fullscreen.toggle();
 		},
 	} );
 

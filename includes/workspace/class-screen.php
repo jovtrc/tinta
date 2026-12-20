@@ -9,6 +9,7 @@ namespace Tinta\Workspace;
 
 use Tinta\Docs\Post_Type;
 use Tinta\Docs\Tree;
+use Tinta\Rest\User_Prefs_Field;
 use WP_Block_Editor_Context;
 use WP_Post;
 use WP_Theme_JSON_Data;
@@ -162,12 +163,15 @@ final class Screen {
 	}
 
 	/**
-	 * Adds a body class for the workspace layout.
+	 * Adds a body class for the workspace layout, and one for fullscreen mode
+	 * if the person turned it on, so the screen loads without the admin menu.
 	 *
 	 * @param string $classes Admin body classes.
 	 */
 	public function body_class( string $classes ): string {
-		return $classes . ' tinta-workspace-screen';
+		$fullscreen = User_Prefs_Field::read( get_current_user_id() )['fullscreen'];
+
+		return $classes . ' tinta-workspace-screen' . ( $fullscreen ? ' tinta-fullscreen' : '' );
 	}
 
 	/**

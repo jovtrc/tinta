@@ -7,6 +7,9 @@
 
 namespace Tinta\Tests\Workspace;
 
+use Tinta\Cache\Cache;
+use Tinta\Docs\Tree;
+use Tinta\Rest\User_Prefs_Field;
 use Tinta\Workspace\Screen;
 use WP_Block_Editor_Context;
 use WP_Theme_JSON_Data;
@@ -89,6 +92,18 @@ final class Screen_Test extends WP_UnitTestCase {
 		$settings = get_block_editor_settings( array(), new WP_Block_Editor_Context( array( 'name' => 'tinta/workspace' ) ) );
 
 		return implode( "\n", array_column( $settings['styles'], 'css' ) );
+	}
+
+	/**
+	 * The screen loads in fullscreen mode for people who turned it on.
+	 */
+	public function test_body_class_follows_fullscreen_mode(): void {
+		$screen = new Screen( new Tree( new Cache() ) );
+		$this->assertStringNotContainsString( 'tinta-fullscreen', $screen->body_class( '' ) );
+
+		update_user_option( get_current_user_id(), User_Prefs_Field::NAME, array( 'fullscreen' => true ) );
+
+		$this->assertSame( ' tinta-workspace-screen tinta-fullscreen', $screen->body_class( '' ) );
 	}
 
 	/**

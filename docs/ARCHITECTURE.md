@@ -57,7 +57,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Docs\Revisions` | `includes/docs/class-revisions.php` | Revision snapshots (one per author per 10 min), 10 kept; `snapshot()` saves one at once |
 | `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Tree skeleton query, cache and invalidation |
 | `Tinta\Roles\Roles` | `includes/roles/class-roles.php` | Member and Viewer roles, caps; their names in the site's language wherever WordPress shows role names |
-| `Tinta\Workspace\Screen` | `includes/workspace/class-screen.php` | Workspace screen: block-editor setup, preloads, assets (§2); page edit/preview links and core's page screens lead to it |
+| `Tinta\Workspace\Screen` | `includes/workspace/class-screen.php` | Workspace screen: block-editor setup, preloads, assets (§2); page edit/preview links and core's page screens lead to it; `tinta-fullscreen` body class for people in fullscreen mode |
 | `Tinta\Workspace\Settings` | `includes/workspace/class-settings.php` | `tinta_settings` (workspace mode, revisions, setup done, pages pinned for everyone) and core's `default_role` in `wp/v2/settings` |
 | `Tinta\Workspace\Public_Content` | `includes/workspace/class-public-content.php` | Counts what the site publishes (public post types, without WordPress's sample post and page while unedited): whether workspace mode starts on, and the warning beside its toggle |
 | `Tinta\Workspace\Color_Scheme` | `includes/workspace/class-color-scheme.php` | Registers Tinta Light; gives it to people who join in workspace mode |
@@ -103,7 +103,7 @@ No custom tables.
 | `postmeta` | `_tinta_trashed_with` | Set on subpages trashed along with a page, so they come back with it |
 | `comments` | `comment_type = note` | Notes (core's data, Tinta's UI) |
 | block attributes | `metadata.noteId` | Links a note thread to a block (core's format) |
-| user option | `tinta_prefs` | `pinned[]`, `recent[10]`, `expanded[]`, `emojis[]` — per user, per site |
+| user option | `tinta_prefs` | `pinned[]`, `recent[10]`, `expanded[]`, `emojis[]`, `fullscreen` — per user, per site |
 | user meta | `admin_color`, `_new_email` | Core: admin color scheme; email waiting for confirmation (core's profile screen completes the change from the emailed link) |
 | option | `tinta_settings` (autoload) | Workspace mode, revisions kept, setup done, `pinned[]` (pages pinned for everyone, at most 50); new users' role is core's `default_role` |
 | option | `tinta_tree_generation` (autoload) | Bumped on every tree change |
@@ -173,7 +173,7 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 | `wp/v2/tinta-docs` (+ `/autosaves`, `/revisions`) | Page CRUD, autosave, revisions, full-text search (`?search=&status=private`, Members and Admins) |
 | `wp/v2/comments?type=note` | Notes and replies |
 | `wp/v2/users` | People list, @mentions |
-| `wp/v2/users/me` + field `tinta_prefs` | Pinned, recent, expanded, emojis |
+| `wp/v2/users/me` + field `tinta_prefs` | Pinned, recent, expanded, emojis, fullscreen mode |
 | `wp/v2/users/me`: `name`, `password`, `meta.admin_color`, field `tinta_email_change` | Settings → Profile |
 | `wp/v2/settings` | `tinta_settings`, Site Title, Site Icon |
 | `wp/v2/media` | Uploads |
@@ -236,6 +236,7 @@ WordPress's Abilities API (`wp_register_ability()`) describes what a plugin can 
 ### Modules
 - `src/app/` — workspace shell: layout, sidebar and page tree, URL routing, page creation.
 - `src/app/store/` — `tinta/workspace` (the tree, the pages pinned for everyone, and the actions that change them; administrators save pins through `wp/v2/settings`), `tinta/prefs` (per-user lists) and `tinta/ui` (open dialog, right-click menu, sidebar shown or hidden, the page just created) stores.
+- `src/app/fullscreen-mode.tsx` — Fullscreen mode while workspace mode is off: the account menu's "Fullscreen mode", a ⌘K command and the post editor's shortcut (`secondary+f`, registered with core's `keyboard-shortcuts` store) hide the admin menu and toolbar with the same CSS as workspace mode. Each person's choice is `tinta_prefs.fullscreen`; the server adds the body class on load, and the app keeps it in step.
 - `src/app/commands.tsx` — ⌘K commands. In workspace mode it unregisters every command and command loader not named `tinta/…`, including ones registered later (the editor's), since they lead to screens and panels workspace mode hides.
 - `src/app/logo.tsx` — Tinta's mark (a nib drawn as a T), in the setup wizard. The admin menu icon is the same mark as an SVG data URI (`Workspace\Screen::MENU_ICON`), which core paints in each color scheme.
 - `src/app/dialogs.tsx` — renders the open dialog (rename, move, import, move to trash, trash, settings, setup), whichever menu or command opened it.

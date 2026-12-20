@@ -51,6 +51,21 @@ final class User_Prefs_Field_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Fullscreen mode is off until the person turns it on, and stays on with other changes.
+	 */
+	public function test_saves_fullscreen_mode(): void {
+		$this->assertFalse( \Tinta\Rest\User_Prefs_Field::read( $this->user_id )['fullscreen'] );
+
+		$this->update( array( 'fullscreen' => true ) );
+		$this->update( array( 'pinned' => array( 4 ) ) );
+
+		$prefs = $this->request( 'GET', '/wp/v2/users/me' )->get_data()['tinta_prefs'];
+
+		$this->assertTrue( $prefs['fullscreen'] );
+		$this->assertSame( array( 4 ), $prefs['pinned'] );
+	}
+
+	/**
 	 * Nobody reads or changes someone else's preferences.
 	 */
 	public function test_other_users_preferences_stay_private(): void {
@@ -84,7 +99,7 @@ final class User_Prefs_Field_Test extends WP_UnitTestCase {
 	/**
 	 * Updates the current user's preferences.
 	 *
-	 * @param array<string, int[]> $prefs Lists to save.
+	 * @param array<string, int[]|bool> $prefs Preferences to save.
 	 */
 	private function update( array $prefs ): void {
 		$response = $this->request( 'POST', '/wp/v2/users/me', array( 'tinta_prefs' => $prefs ) );

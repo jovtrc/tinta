@@ -14,6 +14,7 @@ import { OpenPage } from '../editor/open-page';
 import { WorkspaceCommands } from './commands';
 import { config } from './config';
 import { Dialogs } from './dialogs';
+import { FullscreenMode } from './fullscreen-mode';
 import { Drawer } from './sidebar/drawer';
 import { Sidebar } from './sidebar/sidebar';
 import { SidebarBar } from './sidebar/sidebar-toggle';
@@ -71,6 +72,7 @@ export function App() {
 	return (
 		<SlotFillProvider>
 			<WorkspaceCommands currentId={ pageId } onOpen={ openPage } />
+			{ ! config.workspaceMode && <FullscreenMode /> }
 			<div ref={ focusRefs.layout } className={ layoutClass }>
 				{ sidebar.isOpen && ! sidebar.isMobile && (
 					<Sidebar currentId={ pageId } onOpen={ openPage } />

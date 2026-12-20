@@ -14,9 +14,16 @@ export interface Prefs {
 	recent: number[];
 	expanded: number[];
 	emojis: string[];
+	fullscreen: boolean;
 }
 
-const EMPTY: Prefs = { pinned: [], recent: [], expanded: [], emojis: [] };
+const EMPTY: Prefs = {
+	pinned: [],
+	recent: [],
+	expanded: [],
+	emojis: [],
+	fullscreen: false,
+};
 
 const LIMITS = { recent: 10, expanded: 500, emojis: 16 };
 
@@ -196,6 +203,20 @@ const actions = {
 		},
 
 	/**
+	 * Turns fullscreen mode on or off.
+	 *
+	 * @return Whether fullscreen mode is now on.
+	 */
+	toggleFullscreen:
+		() =>
+		async ( { dispatch, resolveSelect }: ThunkArgs ) => {
+			const { fullscreen } = await resolveSelect.getPrefs();
+			dispatch.updatePrefs( { fullscreen: ! fullscreen } );
+
+			return ! fullscreen;
+		},
+
+	/**
 	 * Puts an emoji first in "Recently used".
 	 *
 	 * @param emoji Chosen emoji.
@@ -231,7 +252,7 @@ function withoutGonePages(
 	}
 
 	return Object.fromEntries(
-		Object.entries( clean ).filter( ( [ , value ] ) => value )
+		Object.entries( clean ).filter( ( [ , value ] ) => value !== undefined )
 	);
 }
 
