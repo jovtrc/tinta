@@ -63,10 +63,9 @@ final class Move_Controller extends WP_REST_Controller {
 							'required'    => true,
 						),
 						'position' => array(
-							'description' => __( 'Position among the new siblings, from 0.', 'tinta' ),
+							'description' => __( 'Position among the new siblings, from 0. Leave it out to put the page last.', 'tinta' ),
 							'type'        => 'integer',
 							'minimum'     => 0,
-							'required'    => true,
 						),
 					),
 				),
@@ -111,7 +110,7 @@ final class Move_Controller extends WP_REST_Controller {
 	 */
 	public function create_item( $request ) {
 		$page_id = (int) $request['id'];
-		$moved   = $this->mover->move( $page_id, (int) $request['parent'], (int) $request['position'] );
+		$moved   = $this->mover->move( $page_id, (int) $request['parent'], (int) ( $request['position'] ?? PHP_INT_MAX ) );
 
 		if ( is_wp_error( $moved ) ) {
 			return $moved;

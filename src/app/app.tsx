@@ -32,7 +32,7 @@ export function App() {
 	const [ pageId, navigate ] = usePageRoute();
 	const sidebar = useSidebar();
 	const focusRefs = useSidebarFocus( sidebar.isOpen, pageId );
-	useTreeRefresh();
+	useTreeRefresh( pageId );
 	const { visitPage } = useDispatch( prefsStore );
 	const { openDialog, setDrawerOpen } = useDispatch( uiStore );
 	const closeDrawer = useCallback(

@@ -2,7 +2,7 @@
  * The page tree: nested links, collapsible (expanded branches are saved per
  * user, the open page's ancestors included), hover actions (the page menu and
  * add a subpage), the page menu on right click, and drag and drop to move
- * pages.
+ * pages. Each level loads when it's first shown, a hundred pages at a time.
  */
 import {
 	DndContext,
@@ -18,9 +18,10 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
+	useState,
 } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 import {
 	chevronDown,
 	chevronRight,
@@ -33,14 +34,12 @@ import { config, pageUrl } from '../config';
 import { store as workspaceStore, type TreePage } from '../store';
 import { store as prefsStore } from '../store/prefs';
 import { store as uiStore } from '../store/ui';
-import { ancestorsOf, groupByParent } from '../tree-utils';
 import { useCreatePage } from '../use-create-page';
 import { PageActions } from './page-actions';
 import { menuPosition } from './page-menu';
 import { useTreeDrag, type DropTarget } from './use-tree-drag';
 
 interface TreeState {
-	childrenOf: Map< number, TreePage[] >;
 	expanded: Set< number >;
 	toggle: ( pageId: number ) => void;
 	currentId: number;
@@ -66,11 +65,20 @@ interface PageTreeProps {
  * @param props.onOpen    Opens a page.
  */
 export function PageTree( { currentId, onOpen }: PageTreeProps ) {
-	const pages = useSelect(
-		( select ) => select( workspaceStore ).getPages(),
-		[]
+	const { isLoaded, ancestors } = useSelect(
+		( select ) => {
+			const { getChildren, getTrail } = select( workspaceStore );
+
+			return {
+				isLoaded: !! getChildren( 0 ),
+				ancestors: getTrail( currentId )
+					.slice( 0, -1 )
+					.map( ( { id } ) => id )
+					.join( ',' ),
+			};
+		},
+		[ currentId ]
 	);
-	const childrenOf = useMemo( () => groupByParent( pages ?? [] ), [ pages ] );
 	const prefs = useSelect(
 		( select ) => select( prefsStore ).getPrefs(),
 		[]
@@ -79,16 +87,19 @@ export function PageTree( { currentId, onOpen }: PageTreeProps ) {
 	const expanded = useMemo( () => new Set( prefs.expanded ), [ prefs ] );
 	const createPage = useCreatePage( onOpen );
 	const expand = ( pageId: number ) => setExpanded( [ pageId ], true );
-	const drag = useTreeDrag( pages ?? [], expand );
+	const drag = useTreeDrag( expand );
+	const draggedPage = useSelect(
+		( select ) => select( workspaceStore ).getPage( drag.draggedId ),
+		[ drag.draggedId ]
+	);
 
 	useEffect( () => {
-		const ancestors = ancestorsOf( currentId, pages ?? [] );
-		if ( ancestors.length ) {
-			setExpanded( ancestors, true );
+		if ( ancestors ) {
+			setExpanded( ancestors.split( ',' ).map( Number ), true );
 		}
-	}, [ currentId, pages, setExpanded ] );
+	}, [ ancestors, setExpanded ] );
 
-	if ( ! pages ) {
+	if ( ! isLoaded ) {
 		return <Spinner />;
 	}
 
@@ -99,12 +110,10 @@ export function PageTree( { currentId, onOpen }: PageTreeProps ) {
 		expand( parent.id );
 		createPage( parent.id );
 	};
-	const draggedPage = pages.find( ( page ) => page.id === drag.draggedId );
 
 	return (
 		<TreeContext.Provider
 			value={ {
-				childrenOf,
 				expanded,
 				toggle,
 				currentId,
@@ -135,24 +144,73 @@ export function PageTree( { currentId, onOpen }: PageTreeProps ) {
 }
 
 /**
- * The children of one page.
+ * The pages right inside one page, loaded when first shown, then the rest
+ * a part at a time.
  *
  * @param props        Props.
  * @param props.parent Parent page ID.
  * @param props.depth  Nesting depth.
  */
 function TreeLevel( { parent, depth }: { parent: number; depth: number } ) {
-	const { childrenOf } = useContext( TreeContext )!;
+	const { pages, level } = useSelect(
+		( select ) => ( {
+			pages: select( workspaceStore ).getChildren( parent ),
+			level: select( workspaceStore ).getLevel( parent ),
+		} ),
+		[ parent ]
+	);
+	const { loadMore } = useDispatch( workspaceStore );
+	const [ isLoading, setLoading ] = useState( false );
+	const rest = level ? level.total - level.ids.length : 0;
+
+	const showMore = () => {
+		setLoading( true );
+		loadMore( parent ).finally( () => setLoading( false ) );
+	};
 
 	return (
 		<ul
 			className="tinta-tree"
 			role={ depth ? 'group' : undefined }
 			aria-label={ depth ? undefined : __( 'Pages', 'tinta' ) }
+			aria-busy={ ! pages || isLoading }
 		>
-			{ ( childrenOf.get( parent ) ?? [] ).map( ( page ) => (
+			{ pages?.map( ( page ) => (
 				<TreeItem key={ page.id } page={ page } depth={ depth } />
 			) ) }
+			{ ! pages && (
+				<li
+					className="tinta-tree__more"
+					style={ { paddingInlineStart: depth * 12 } }
+				>
+					<Spinner />
+				</li>
+			) }
+			{ rest > 0 && (
+				<li
+					className="tinta-tree__more"
+					style={ { paddingInlineStart: depth * 12 } }
+				>
+					<Button
+						variant="link"
+						isBusy={ isLoading }
+						disabled={ isLoading }
+						accessibleWhenDisabled
+						onClick={ showMore }
+					>
+						{ sprintf(
+							/* translators: %d: number of pages not shown yet. */
+							_n(
+								'Show %d more page',
+								'Show %d more pages',
+								rest,
+								'tinta'
+							),
+							rest
+						) }
+					</Button>
+				</li>
+			) }
 		</ul>
 	);
 }
@@ -166,7 +224,6 @@ function TreeLevel( { parent, depth }: { parent: number; depth: number } ) {
  */
 function TreeItem( { page, depth }: { page: TreePage; depth: number } ) {
 	const {
-		childrenOf,
 		expanded,
 		toggle,
 		currentId,
@@ -186,7 +243,7 @@ function TreeItem( { page, depth }: { page: TreePage; depth: number } ) {
 		( select ) => select( uiStore ).getContextMenu()?.pageId === page.id,
 		[ page.id ]
 	);
-	const hasChildren = !! childrenOf.get( page.id )?.length;
+	const hasChildren = page.subpages > 0;
 	const isExpanded = expanded.has( page.id );
 	const title = decodeEntities( page.title ) || __( 'Untitled', 'tinta' );
 

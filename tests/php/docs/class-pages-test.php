@@ -7,7 +7,6 @@
 
 namespace Tinta\Tests\Docs;
 
-use Tinta\Cache\Cache;
 use Tinta\Docs\Pages;
 use Tinta\Docs\Post_Type;
 use Tinta\Docs\Tree;
@@ -38,7 +37,7 @@ final class Pages_Test extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$tree = new Tree( new Cache() );
+		$tree = new Tree();
 
 		$this->pages = new Pages( $tree, new Post_Type( $tree ) );
 		wp_set_current_user( self::factory()->user->create( array( 'role' => Roles::MEMBER ) ) );
@@ -73,7 +72,7 @@ final class Pages_Test extends WP_UnitTestCase {
 		$this->assertSame( self::CONTENT, $page->post_content );
 		$this->assertSame( '🚀', get_post_meta( $page->ID, Post_Type::ICON_META, true ) );
 		$this->assertSame( $parent_id, $page->post_parent );
-		$this->assertSame( 5, $page->menu_order );
+		$this->assertSame( 4 + Tree::GAP, $page->menu_order );
 	}
 
 	/**

@@ -67,7 +67,7 @@ Sections, top to bottom:
 9. User menu: profile & color scheme, WP Admin (admins), log out.
 
 Tree behaviour:
-- The whole tree skeleton (id, parent, order, title, icon) arrives in one cached request — no lazy loading.
+- Each level of the tree loads when it's first shown, a hundred pages at a time ("Show N more pages" for the rest); the first request brings what the sidebar shows first. Thousands of pages stay fast.
 - Expand/collapse state remembered per user.
 - Drag to reorder; drag onto a page to move it under that page (depth 5 enforced; invalid drops refused).
 - Hovering a page shows "+" (add a child) and "⋯" (pin, rename, move to…, move to trash). A right click on any page in the sidebar opens the same menu at the pointer.

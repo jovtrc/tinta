@@ -7,6 +7,7 @@
 
 namespace Tinta\Tests\Docs;
 
+use Tinta\Docs\Subtree_Trash;
 use Tinta\Roles\Roles;
 use WP_UnitTestCase;
 
@@ -130,6 +131,54 @@ final class Subtree_Trash_Test extends WP_UnitTestCase {
 		remove_filter( 'pre_trash_post', $veto );
 		$this->assertSame( 'trash', get_post_status( $this->pages['handbook'] ) );
 		$this->assertSame( 'private', get_post_status( $this->pages['onboarding'] ) );
+	}
+
+	/**
+	 * A big subtree goes to the trash a step at a time, and comes back the same
+	 * way: the first step right away, the rest from cron.
+	 */
+	public function test_big_subtrees_move_in_steps(): void {
+		$tasks = $this->create_page();
+		for ( $i = 0; $i <= Subtree_Trash::STEP; $i++ ) {
+			$this->create_page( $tasks );
+		}
+		$event = array( 'trash', $tasks );
+
+		wp_trash_post( $tasks );
+
+		$this->assertSame( 1, $this->count_subpages( $tasks, 'private' ) );
+		$this->assertNotFalse( wp_next_scheduled( Subtree_Trash::CONTINUE_HOOK, $event ) );
+
+		wp_unschedule_event( (int) wp_next_scheduled( Subtree_Trash::CONTINUE_HOOK, $event ), Subtree_Trash::CONTINUE_HOOK, $event );
+		do_action( 'tinta_continue_subtree_trash', ...$event );
+
+		$this->assertSame( 0, $this->count_subpages( $tasks, 'private' ) );
+		$this->assertFalse( wp_next_scheduled( Subtree_Trash::CONTINUE_HOOK, $event ) );
+
+		wp_untrash_post( $tasks );
+		do_action( 'tinta_continue_subtree_trash', 'restore', $tasks );
+
+		$this->assertSame( Subtree_Trash::STEP + 1, $this->count_subpages( $tasks, 'private' ) );
+	}
+
+	/**
+	 * How many subpages of a page have a status.
+	 *
+	 * @param int    $page_id Page ID.
+	 * @param string $status  Post status.
+	 */
+	private function count_subpages( int $page_id, string $status ): int {
+		$query = new \WP_Query(
+			array(
+				'post_parent'    => $page_id,
+				'post_type'      => 'tinta_doc',
+				'post_status'    => $status,
+				'fields'         => 'ids',
+				'posts_per_page' => 1,
+			)
+		);
+
+		return $query->found_posts;
 	}
 
 	/**

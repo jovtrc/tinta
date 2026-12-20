@@ -45,7 +45,7 @@ final class Pages {
 					'post_title'   => $page['title'],
 					'post_content' => $page['content'] ?? '',
 					'post_parent'  => $parent_id,
-					'menu_order'   => $page['order'] ?? $this->next_order( $parent_id ),
+					'menu_order'   => $page['order'] ?? $this->tree->next_order( $parent_id ),
 					'meta_input'   => array_filter( array( Post_Type::ICON_META => $page['icon'] ?? '' ) ),
 				)
 			),
@@ -110,16 +110,5 @@ final class Pages {
 			sprintf( __( '%s is editing this page. Try again when they leave it.', 'tinta' ), $holder->display_name ),
 			array( 'status' => 423 )
 		) : null;
-	}
-
-	/**
-	 * Order that puts a page after its siblings.
-	 *
-	 * @param int $parent_id Parent page, or 0 for the top level.
-	 */
-	private function next_order( int $parent_id ): int {
-		$siblings = array_filter( $this->tree->pages(), static fn( array $page ): bool => $page['parent'] === $parent_id );
-
-		return 1 + max( array( -1, ...array_column( $siblings, 'order' ) ) );
 	}
 }

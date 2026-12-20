@@ -1,6 +1,6 @@
 /**
- * "Move up" and "Move down" for a page's menu: among its sibling pages in the
- * tree (editors), within your Pinned, or within Pinned for everyone
+ * "Move up" and "Move down" for a page's menu: among its sibling pages loaded
+ * in the tree (editors), within your Pinned, or within Pinned for everyone
  * (administrators). The way to reorder without dragging, for keyboards and
  * single clicks.
  */
@@ -31,8 +31,14 @@ export interface OrderMove {
  */
 export function useOrderMoves( pageId: number, list: PageList ): OrderMove[] {
 	const pages = useSelect(
-		( select ) => select( workspaceStore ).getPages(),
+		( select ) => select( workspaceStore ).getPagesById(),
 		[]
+	);
+	const page = pages[ pageId ];
+	const siblings = useSelect(
+		( select ) =>
+			page ? select( workspaceStore ).getLevel( page.parent ) : undefined,
+		[ page ]
 	);
 	const pinned = useSelect(
 		( select ) => select( prefsStore ).getPrefs().pinned,
@@ -45,13 +51,11 @@ export function useOrderMoves( pageId: number, list: PageList ): OrderMove[] {
 	const { movePage, setPinnedForEveryone } = useDispatch( workspaceStore );
 	const { updatePrefs } = useDispatch( prefsStore );
 	const { createErrorNotice } = useDispatch( noticesStore );
-	const page = pages?.find( ( item ) => item.id === pageId );
-
-	if ( ! pages || ! page ) {
+	if ( ! page ) {
 		return [];
 	}
 
-	const exists = ( id: number ) => pages.some( ( item ) => item.id === id );
+	const exists = ( id: number ) => !! pages[ id ];
 
 	if ( list === 'everyone' && config.canManage ) {
 		const ids = pinnedForEveryone.filter( exists );
@@ -91,16 +95,12 @@ export function useOrderMoves( pageId: number, list: PageList ): OrderMove[] {
 		);
 	}
 
-	if ( list !== 'tree' || ! config.canCreate ) {
+	if ( list !== 'tree' || ! config.canCreate || ! siblings ) {
 		return [];
 	}
 
-	const siblings = pages
-		.filter( ( item ) => item.parent === page.parent )
-		.map( ( item ) => item.id );
-
 	return movesWithin(
-		siblings,
+		siblings.ids,
 		pageId,
 		[ __( 'Move up', 'tinta' ), __( 'Move down', 'tinta' ) ],
 		( to ) =>

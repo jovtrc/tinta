@@ -44,18 +44,18 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 |---|---|---|
 | `Tinta\Plugin` | `includes/class-plugin.php` | Bootstrap; wires hooks on `plugins_loaded` |
 | `Tinta\Setup\Setup_Redirect` | `includes/setup/class-setup-redirect.php` | After activation, sends the administrator who did it to the workspace, where the setup wizard opens (once; not for bulk or network activation, WP-CLI, or when setup is done) |
-| `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); a site's first install starts workspace mode off when the site already publishes content; on delete, removes roles, caps, settings, the cached tree and people's preferences on every site — pages stay |
+| `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); a site's first install starts workspace mode off when the site already publishes content; on delete, removes roles, caps, settings and people's preferences on every site — pages stay. Upgrades and deletion also drop the whole-tree cache versions before 0.4 kept (`tinta_tree`) |
 | `Tinta\Setup\Wizard` | `includes/setup/class-wizard.php` | Wizard state, sample content |
 | `Tinta\Docs\Post_Type` | `includes/docs/class-post-type.php` | CPT, `_tinta_icon` meta, depth check, revisions cap |
 | `Tinta\Docs\Pages` | `includes/docs/class-pages.php` | Creates and changes pages outside the editor (imports, abilities), with the workspace's rules: private, last among siblings, depth, locks; keeps the versions before and after in revisions |
 | `Tinta\Docs\Finder` | `includes/docs/class-finder.php` | Finds pages by text, by the page they're in and by when they changed |
 | `Tinta\Docs\Page_Pulse` | `includes/docs/class-page-pulse.php` | When the open page last changed, over Heartbeat |
 | `Tinta\Docs\Private_Status` | `includes/docs/class-private-status.php` | Every page `private`; no "Private:" title prefix; trash restores to `private` |
-| `Tinta\Docs\Subtree_Trash` | `includes/docs/class-subtree-trash.php` | Cascade trash (`_tinta_trashed_with`), restore and delete; only admins delete for good |
+| `Tinta\Docs\Subtree_Trash` | `includes/docs/class-subtree-trash.php` | Cascade trash (`_tinta_trashed_with`), restore and delete, in steps for big subtrees; only admins delete for good |
 | `Tinta\Rest\Restore_Controller` | `includes/rest/class-restore-controller.php` | `POST tinta/v1/docs/{id}/restore` |
 | `Tinta\Docs\Last_Editor` | `includes/docs/class-last-editor.php` | Records `_edit_last` on title, content or icon changes (core sets it only on classic screens); `last_editor` REST field |
 | `Tinta\Docs\Revisions` | `includes/docs/class-revisions.php` | Revision snapshots (one per author per 10 min), 10 kept; `snapshot()` saves one at once |
-| `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Tree skeleton query, cache and invalidation |
+| `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Reads the tree straight from `post_parent`: levels, branches, subtrees, ancestors, title search; the tree generation |
 | `Tinta\Roles\Roles` | `includes/roles/class-roles.php` | Member and Viewer roles, caps; their names in the site's language wherever WordPress shows role names |
 | `Tinta\Workspace\Screen` | `includes/workspace/class-screen.php` | Workspace screen: block-editor setup, preloads, assets (§2); page edit/preview links and core's page screens lead to it; `tinta-fullscreen` body class for people in fullscreen mode |
 | `Tinta\Workspace\Settings` | `includes/workspace/class-settings.php` | `tinta_settings` (workspace mode, revisions, setup done, pages pinned for everyone) and core's `default_role` in `wp/v2/settings` |
@@ -64,13 +64,14 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Workspace\Conflicts` | `includes/workspace/class-conflicts.php` | Active plugins known to conflict, for the setup wizard |
 | `Tinta\Workspace\Mode` | `includes/workspace/class-mode.php` | Workspace mode: login landing, `tinta-workspace-mode` body class (the screen hides admin menu and toolbar), keeps Members and Viewers in the workspace |
 | `Tinta\Workspace\Private_Site` | `includes/workspace/class-private-site.php` | Workspace mode: logged-out visitors to the login screen (feeds and archives included), REST asks for a login, sitemaps off |
-| `Tinta\Rest\Tree_Controller` | `includes/rest/class-tree-controller.php` | `GET tinta/v1/tree` |
+| `Tinta\Rest\Tree_Controller` | `includes/rest/class-tree-controller.php` | `GET tinta/v1/tree`, `GET tinta/v1/tree/{id}` |
+| `Tinta\Rest\Page_Search_Controller` | `includes/rest/class-page-search-controller.php` | `GET tinta/v1/pages/search` (titles, with paths) |
 | `Tinta\Rest\People_Controller` | `includes/rest/class-people-controller.php` | `GET tinta/v1/people` (who can be mentioned); `POST` invites a Member or Viewer the way core's Users → Add New does: a new account and core's new-user email, or core's signup and activation email on multisite |
 | `Tinta\Docs\Notes_Access` | `includes/docs/class-notes-access.php` | Grants `edit_posts`, to the requester only, while listing notes of pages the user can edit |
 | `Tinta\Docs\Read_Access` | `includes/docs/class-read-access.php` | Reading a page takes `read_private_tinta_docs`, authors included |
 | `Tinta\Docs\Other_Roles` | `includes/docs/class-other-roles.php` | Keeps pages' files and notes out of other roles' media library and comment queries |
 | `Tinta\Rest\Move_Controller` | `includes/rest/class-move-controller.php` | `POST tinta/v1/docs/{id}/move` |
-| `Tinta\Docs\Mover` | `includes/docs/class-mover.php` | Move checks (cycles, depth) and sibling renumbering; only `post_parent`/`menu_order` change |
+| `Tinta\Docs\Mover` | `includes/docs/class-mover.php` | Move checks (cycles, depth) and sparse sibling order (renumbers one parent's pages only when there's no room); only `post_parent`/`menu_order` change |
 | `Tinta\Rest\Lock_Controller` | `includes/rest/class-lock-controller.php` | `POST`/`DELETE tinta/v1/docs/{id}/lock` |
 | `Tinta\Rest\User_Prefs_Field` | `includes/rest/class-user-prefs-field.php` | `tinta_prefs` field on `wp/v2/users/me` |
 | `Tinta\Rest\Profile_Fields` | `includes/rest/class-profile-fields.php` | Core's `admin_color` user meta in REST (edit context), and the `tinta_email_change` field: a new email waits for core's confirmation (`send_confirmation_on_profile_email()`, which reads `$_POST`) |
@@ -84,7 +85,6 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Transfer\Markdown_File`, `Archive` | `includes/transfer/` | A page's file (icon and title as a heading, then content; reads front matter too), and zips, read in memory |
 | `Tinta\Rest\Export_Controller`, `Import_Controller` | `includes/rest/` | `GET tinta/v1/docs/{id}/export`, `POST tinta/v1/import` |
 | `Tinta\Abilities\Registry`, `Read_Abilities`, `Write_Abilities`, `Page_Data` | `includes/abilities/` | Abilities AI clients use to read and write pages, and how they describe a page (§5) |
-| `Tinta\Cache\Cache` | `includes/cache/class-cache.php` | Object cache, or transients as fallback |
 | `Tinta\Cache\Tree_Pulse` | `includes/cache/class-tree-pulse.php` | Tree generation over Heartbeat |
 | `Tinta\Sharing\Share` (0.6) | `includes/sharing/class-share.php` | Share/unshare a subtree; inherit on create and move |
 | `Tinta\Sharing\Public_View` (0.6) | `includes/sharing/class-public-view.php` | Public URL, minimal template, `noindex` |
@@ -96,7 +96,7 @@ No custom tables.
 | Storage | Key | Purpose |
 |---|---|---|
 | `posts` | `post_type = tinta_doc` | Pages: `private` (always), `publish` (shared, 0.6), `trash` |
-| `posts` | `post_parent`, `menu_order` | Tree and sibling order |
+| `posts` | `post_parent`, `menu_order` | Tree and sibling order: spaced 1024 apart, so a move changes one page; new pages go last |
 | `postmeta` | `_tinta_icon` | Page emoji |
 | `postmeta` | `_tinta_share_root`, `_tinta_indexable` (0.6) | The page sharing was turned on from; search-engine opt-in |
 | `postmeta` | `_edit_lock`, `_edit_last`, `_wp_trash_meta_*` | Core: locks, last editor (Tinta records it on REST saves), trash |
@@ -109,7 +109,6 @@ No custom tables.
 | option | `tinta_tree_generation` (autoload) | Bumped on every tree change |
 | option | `tinta_version` | Upgrade routines |
 | core options | `blogname`, `site_icon` | Workspace name and icon |
-| cache / transient | `tinta_tree` | Tree skeleton |
 
 ### Markdown (decided 2026-12-14)
 WordPress has no converter on the server, in either direction, so Tinta has its own, without dependencies: it has to write the markup the editor saves, down to the class names, or blocks open as invalid.
@@ -125,7 +124,7 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 2. Drop the "Private:" title prefix for `tinta_doc` (`private_title_format`).
 3. Restore from trash as `private` (core restores to `draft` since 5.6; filter `wp_untrash_post_status`).
 4. Setting any status needs `publish_tinta_docs`, so Members get it.
-5. The core REST collection refuses `status=private` to users without `edit_tinta_docs` (Viewers). The tree endpoint serves everyone, and ⌘K title search runs on the tree. Full-text search for Viewers needs a small route or waits — decide during the build.
+5. The core REST collection refuses `status=private` to users without `edit_tinta_docs` (Viewers). The tree and title-search routes serve everyone, so ⌘K finds pages for Viewers too. Full-text search for Viewers needs a small route or waits — decide during the build.
 6. Core lets authors read their own private posts with just `read`; `Read_Access` makes reading a page (or its revisions) also take `read_private_tinta_docs`, so losing the Tinta role, or being made a page's author, gives no access.
 7. Core hides the pages from other roles, but not their traces: `Other_Roles` keeps files attached to pages out of the media library, and notes on pages out of comment queries (and their counts), for people without a Tinta role. Uploaded files still have public URLs, as all WordPress uploads do.
 8. Where a page can sit is checked on every write: REST explains a refused parent; other writes keep the current one (`wp_insert_post_parent`).
@@ -138,20 +137,22 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 2. Correctness never depends on the cache being there.
 
 ### What's cached
-- **Tree skeleton** (`tinta_tree`): one entry for the whole tree. That's all for the MVP.
+- Nothing of Tinta's own since 0.4. The tree is read a level at a time, straight from `post_parent` (core's `post_parent` and `type_status_date` indexes), so no request reads the whole tree and nothing has to be rebuilt after a change. Until 0.3 the whole tree was one cache entry: at 50,000 pages it was about 7 MB, rebuilt by the first request after every change.
 - Not cached by Tinta: single pages (core REST + editor), user prefs (one user option, already in WP's meta cache), Notes, search.
 
-### Where
-- `wp_using_ext_object_cache()` → `wp_cache_get()` / `wp_cache_set()`, group `tinta`.
-- Otherwise → transients. Core deletes expired transients daily (`delete_expired_transients` cron, scheduled from wp-admin), so Tinta needs no cron.
-- Telling a miss from a cached empty value: `wp_cache_get( $key, $group, false, $found )`; transients store `array( 'value' => … )`.
+### Scale (decided 2026-12-20)
+- Levels: 100 pages per request (`offset` for the rest); the first request brings the top level, the levels the person keeps expanded, the open page's branch, and the pinned and recent pages. It's preloaded with the screen.
+- Order: `menu_order` spaced 1024 apart. A move takes the number halfway between its new neighbours; only when there's none left are that parent's pages spread out again, in chunked `UPDATE … CASE` queries (no window functions: Playground runs on SQLite).
+- Title search (⌘K, Move to…): `LIKE` on titles, starting matches first, with each result's path. Full-text search comes with its own table (#57).
+- Trash: a page and up to 100 of its subpages move in the request; the rest go in WP-Cron runs of up to 20 s (`tinta_continue_subtree_trash`), deepest pages first so what's left stays connected. Restore goes top-down. Every page still goes through `wp_trash_post()` / `wp_untrash_post()`, so other plugins' hooks run.
+- The browser keeps only what it loaded: pages by ID and levels by parent. Checks that need a whole subtree (how deep it goes, how many pages it has) ask `tinta/v1/tree/{id}`.
 
 ### Invalidation
-- On any tree change: delete `tinta_tree` and bump `tinta_tree_generation`.
+- On any tree change: bump `tinta_tree_generation`.
 - Tree changes = create, trash, restore, delete, move, and updates that change title, parent, order, status or icon (compared through `post_updated`'s before/after), plus changes to the pages pinned for everyone (`update_option_tinta_settings`). Content-only saves and autosaves don't touch the tree.
 
 ### Freshness across users
-- Heartbeat (`heartbeat_received`) returns `tinta_tree_generation` when the workspace sends `tinta_tree`; the client listens through `wp.hooks` (`heartbeat.send` / `heartbeat.tick`) and refetches the tree only when the number changed. The workspace screen ticks every 15 s (WordPress slows background tabs down). Cost per tick: reading one autoloaded option.
+- Heartbeat (`heartbeat_received`) returns `tinta_tree_generation` when the workspace sends `tinta_tree`; the client listens through `wp.hooks` (`heartbeat.send` / `heartbeat.tick`) and reads the loaded levels again only when the number changed. The workspace screen ticks every 15 s (WordPress slows background tabs down). Cost per tick: reading one autoloaded option.
 - The open page: `Page_Pulse` sends when it last changed (`tinta_page`), and the lock's answer has the same date. When the server's version is newer than the one in core-data and nothing waits to be saved, the editor loads it (`loadOutsideChanges()`): on opening a page, before it can be edited, and on each tick, for what an AI client changes under the same person's lock. With edits waiting, the person's version wins; the client's stays in revisions.
 - No ETags. Core already sends no-cache headers on REST responses for signed-in users (`rest_send_nocache_headers`).
 
@@ -182,20 +183,22 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 
 | Method | Route | Purpose | Permission |
 |---|---|---|---|
-| GET | `/tree` | Whole skeleton + generation (cached), and the pages pinned for everyone (read from `tinta_settings`, which only administrators can read through `wp/v2/settings`) | `tinta_access` |
+| GET | `/tree` | Levels of the tree (`parents`, 100 pages each, `offset` for more), `pages` with every page they're inside, or with `open` what the sidebar shows first; the generation and the pages pinned for everyone (read from `tinta_settings`, which only administrators can read through `wp/v2/settings`) | `tinta_access` |
+| GET | `/tree/(?P<id>\d+)` | How deep a page's subtree goes and how many pages are inside it | `tinta_access` and `read_post` on the page |
+| GET | `/pages/search` | Pages by title, with their paths; `moving` leaves out where a page can't go (inside itself, past level 5). Core's search has no paths and can't leave a subtree out | `tinta_access` |
 | GET | `/people` | People who can edit pages: id, name, avatar (for @mentions) | `edit_tinta_docs` |
 | POST | `/people` | Invite: name, email, role (Member or Viewer). Core's REST route can't: it sends no new-user email, and multisite site admins can't create users through it. A login comes from the email; someone with an account is sent to core's Users screen | `tinta_manage` and `create_users` (which covers multisite's "add new users" switch) |
-| POST | `/docs/(?P<id>\d+)/move` | New parent + position; depth ≤ 5, no cycles; renumbers siblings in one go | `edit_post` on the page and the new parent |
+| POST | `/docs/(?P<id>\d+)/move` | New parent and position (last when left out); depth ≤ 5, no cycles; changes the moved page only, unless its new parent's pages have to be spread out again | `edit_post` on the page and the new parent |
 | POST, DELETE | `/docs/(?P<id>\d+)/lock` | Take the page's lock (or report who holds it) with the nonces `PostLockedModal` needs; release it on leaving | `edit_post` on the page |
 | POST | `/docs/(?P<id>\d+)/share` (0.6) | Share or unshare a page and its subtree | `publish_post` on the page, "Allow public pages" on |
 | GET | `/docs/(?P<id>\d+)/export` | The page as a `.md` file, or a `.zip` with its subpages; sent as a file, not JSON | `read_post` on the page |
 | POST | `/import` | `.md` and `.zip` files (`files[]`) as pages under `parent`; returns their IDs | `edit_tinta_docs`, and `edit_post` on the parent |
 | POST | `/docs/(?P<id>\d+)/restore` | `wp_untrash_post()`, which a `wp/v2` status update skips, so subpages come back too | `delete_post` on the page |
 
-Nesting: `rest_pre_insert_tinta_doc` refuses a parent that isn't a page or sits at level 5.
+Nesting: `rest_pre_insert_tinta_doc` refuses a parent that isn't a page or sits at level 5, and puts new pages after their siblings.
 
 - Plain `WP_REST_Controller` subclasses with full schemas, `args` validation and a `permission_callback`. No route-builder framework — three or four routes don't need one.
-- Subtree trash is a hook (`trashed_post`), so core's DELETE does it.
+- Subtree trash is a hook (`trashed_post`), so core's DELETE does it; big subtrees finish in WP-Cron (§4).
 
 ### Abilities (decided 2026-12-14)
 WordPress's Abilities API (`wp_register_ability()`) describes what a plugin can do; the [MCP Adapter](https://wordpress.org/plugins/mcp-adapter/) plugin offers those abilities to AI clients. Tinta registers abilities and nothing else: no MCP server, keys or settings of its own.
@@ -222,12 +225,12 @@ WordPress's Abilities API (`wp_register_ability()`) describes what a plugin can 
 - TypeScript everywhere. `@wordpress/scripts` 37 builds it (Babel strips types), so `tsc` runs as its own step (`pnpm typecheck`). `@wordpress/*` dev dependencies are for types and bundling; at runtime the app uses WordPress's own scripts. `@wordpress/block-editor` and `block-library` declare no types → shims in `src/types/`.
 - React 18 via `@wordpress/element` (React 19 isn't in core yet).
 - Saving: continuous. `ContinuousSave` calls core-data's `saveEditedEntityRecord` a second after the last edit and when a page closes (no editor "Page updated" notice each time); failures retry with backoff (up to 30 s). An expired login loses nothing: edits stay in the editor and retries go on while core's re-login dialog (wp-auth-check, through Heartbeat) is open; after logging in, `apiFetch` renews its REST nonce and the next retry saves (e2e test). `Tinta\Docs\Revisions` skips a revision when the same author saved one in the last 10 minutes (`wp_save_post_revision_post_has_changed`).
-- Data: `@wordpress/data` + `@wordpress/core-data` (entities, undo, saving), plus two small stores: `tinta/workspace` (the tree) and `tinta/prefs` (pinned, recent, expanded, recently used emoji). Preference changes wait for the stored copy, apply at once and save in the background: one request at a time, always with the latest state; Recent waits 2 s so quick page switches send one request; a waiting save is sent right away (`keepalive`) when the page closes; pages that no longer exist are dropped on save. `EditorProvider` runs on its own registry; stores it doesn't register (the workspace store, notices) fall through to the global one.
+- Data: `@wordpress/data` + `@wordpress/core-data` (entities, undo, saving), plus two small stores: `tinta/workspace` (the tree, a level at a time) and `tinta/prefs` (pinned, recent, expanded, recently used emoji). Preference changes wait for the stored copy, apply at once and save in the background: one request at a time, always with the latest state; Recent waits 2 s so quick page switches send one request; a waiting save is sent right away (`keepalive`) when the page closes; the server drops pages that are gone or in the trash on save. `EditorProvider` runs on its own registry; stores it doesn't register (the workspace store, notices) fall through to the global one.
 - Notices: `InlineNotices` / `SnackbarNotices` from `@wordpress/notices` (core deprecated `EditorNotices` / `EditorSnackbars` in 7.0; they go in 7.2).
 - UI: `@wordpress/components`, `@wordpress/icons` (not a script handle in 7.1; wp-scripts bundles it). `@wordpress/ui` isn't registered in 7.1 either; use it only if wp-scripts bundles it cleanly. DataViews (bundled) only if the Trash list needs it.
 - Theme: the user's admin color scheme. The accent is core's `--wp-admin-theme-color`; the sidebar takes its colors from CSS variables set per core scheme (`src/app/sidebar/colors.scss`), and themes its buttons through `--wp-components-color-foreground`.
 - Commands: `@wordpress/commands` (`useCommand`, `useCommandLoader`) in core's palette. The palette renders in its own React root, so page commands open pages by URL (`navigateTo()` pushes `?doc=ID` and fires `popstate`, which the workspace follows like back/forward).
-- Drag and drop: `@dnd-kit/core` (pointer sensor, 6 px to start, so clicks still open pages). Like Notion, the top or bottom quarter of a row drops above or below it, the middle drops inside; targets inside the page's own subtree or past level 5 aren't offered. The tree updates at once, then syncs with `tinta/v1/docs/{id}/move`. No keyboard dragging: the page menu's Move up and Move down (among siblings, or within Pinned when opened there) and Move to… do the same with a keyboard or a single click (WCAG 2.5.7), and announce the new position (`@wordpress/a11y`).
+- Drag and drop: `@dnd-kit/core` (pointer sensor, 6 px to start, so clicks still open pages). Like Notion, the top or bottom quarter of a row drops above or below it, the middle drops inside; targets inside the page's own subtree or past level 5 aren't offered (how deep the dragged page's subtree goes comes from `tinta/v1/tree/{id}`). The tree updates at once, then syncs with `tinta/v1/docs/{id}/move`. No keyboard dragging: the page menu's Move up and Move down (among siblings, or within Pinned when opened there) and Move to… do the same with a keyboard or a single click (WCAG 2.5.7), and announce the new position (`@wordpress/a11y`).
 - Blocks: `apiVersion: 3`; canvas styles through block.json `style` (the canvas is an iframe; admin body classes don't reach it), also enqueued on the workspace screen for the read-only view. Page link is dynamic (`render.php`), so titles and icons never go stale. Elements inside the canvas use plain buttons and our own CSS: wp-components styles don't reach the iframe, but popovers render in the main document.
 - Allowlist: PHP `allowed_block_types_all` for pages; JS keeps headings at H1–H3 (`levelOptions`) and unregisters embed variations other than YouTube, Vimeo and X.
 - Routing: `?page=tinta&doc=ID` with `history.pushState`; `popstate` reopens the page for back/forward.
@@ -351,5 +354,4 @@ tinta/
 | Multisite admins lack `unfiltered_html` | High | Med | kses-safe blocks; tests as a non-super-admin |
 | Plugin conflicts | High | Med | Wizard warns; docs |
 | wp.org review rejects a behaviour | Low | High | Reversible with one switch, shown by the wizard right after activation; a site that already publishes content starts with workspace mode off, and turning it on warns how many posts and pages it hides; Plugin Check in CI |
-| No persistent object cache | High | Low | Transient fallback; correctness doesn't depend on it |
-| Tree too big for one request (5k+ pages) | Low | Med | ~100 bytes per page; add lazy children or virtualization if needed |
+| Thousands of pages | High | Med | Levels load 100 pages at a time; no request reads the whole tree; moves change one page; big trashes finish in WP-Cron |

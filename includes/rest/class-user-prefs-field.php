@@ -7,6 +7,7 @@
 
 namespace Tinta\Rest;
 
+use Tinta\Docs\Post_Type;
 use WP_Error;
 use WP_User;
 
@@ -16,6 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * The `tinta_prefs` field on users: pinned and recent pages, expanded tree
  * branches, recently used emoji and fullscreen mode. One user option per site,
  * so each site of a network keeps its own. Users read and change only their own.
+ * Saving drops pages that are gone or in the trash from the page lists.
  */
 final class User_Prefs_Field {
 
@@ -106,7 +108,7 @@ final class User_Prefs_Field {
 		}
 
 		$prefs = array_merge( self::read( $user->ID ), array_intersect_key( (array) $value, self::LIMITS + array_flip( self::FLAGS ) ) );
-		update_user_option( $user->ID, self::NAME, self::clean( $prefs ) );
+		update_user_option( $user->ID, self::NAME, self::without_gone_pages( self::clean( $prefs ) ) );
 
 		return true;
 	}
@@ -121,6 +123,44 @@ final class User_Prefs_Field {
 		$stored = get_user_option( self::NAME, $user_id );
 
 		return self::clean( is_array( $stored ) ? $stored : array() );
+	}
+
+	/**
+	 * Drops pages that are gone or in the trash from the page lists.
+	 *
+	 * @param array<string, array<int, int|string>|bool> $prefs Clean preferences.
+	 * @return array<string, array<int, int|string>|bool>
+	 */
+	private static function without_gone_pages( array $prefs ): array {
+		global $wpdb;
+
+		$lists = array( 'pinned', 'recent', 'expanded' );
+		$ids   = array_unique( array_merge( ...array_map( static fn( string $name ): array => (array) $prefs[ $name ], $lists ) ) );
+
+		if ( ! $ids ) {
+			return $prefs;
+		}
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- IDs only, on save; $in holds integers.
+		$in    = implode( ',', array_map( 'intval', $ids ) );
+		$pages = array_flip(
+			array_map(
+				'intval',
+				$wpdb->get_col(
+					$wpdb->prepare(
+						"SELECT ID FROM {$wpdb->posts} WHERE ID IN ({$in}) AND post_type = %s AND post_status = 'private'",
+						Post_Type::NAME
+					)
+				)
+			)
+		);
+		// phpcs:enable
+
+		foreach ( $lists as $list ) {
+			$prefs[ $list ] = array_values( array_filter( (array) $prefs[ $list ], static fn( $id ): bool => isset( $pages[ $id ] ) ) );
+		}
+
+		return $prefs;
 	}
 
 	/**

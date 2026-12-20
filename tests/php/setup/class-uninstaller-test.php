@@ -7,7 +7,6 @@
 
 namespace Tinta\Tests\Setup;
 
-use Tinta\Cache\Cache;
 use Tinta\Docs\Tree;
 use Tinta\Rest\User_Prefs_Field;
 use Tinta\Roles\Roles;
@@ -40,7 +39,7 @@ final class Uninstaller_Test extends WP_UnitTestCase {
 		update_user_option( $member, User_Prefs_Field::NAME, array( 'pinned' => array( 1 ) ) );
 		update_option( Settings::OPTION, array( 'workspace_mode' => true ) );
 		update_option( Tree::GENERATION_OPTION, 3 );
-		( new Cache() )->set( Tree::CACHE_KEY, array() );
+		set_transient( Tree::LEGACY_CACHE_KEY, array() );
 
 		Uninstaller::uninstall();
 
@@ -50,7 +49,7 @@ final class Uninstaller_Test extends WP_UnitTestCase {
 		$this->assertNull( get_option( Settings::OPTION, null ) );
 		$this->assertFalse( get_option( Tree::GENERATION_OPTION ) );
 		$this->assertFalse( get_option( Installer::VERSION_OPTION ) );
-		$this->assertNull( ( new Cache() )->get( Tree::CACHE_KEY ) );
+		$this->assertFalse( get_transient( Tree::LEGACY_CACHE_KEY ) );
 		$this->assertFalse( get_user_option( User_Prefs_Field::NAME, $member ) );
 	}
 

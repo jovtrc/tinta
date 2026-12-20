@@ -43,9 +43,16 @@ final class Exporter {
 	 * @return array<string, string> Markdown by path.
 	 */
 	public function files( int $page_id ): array {
-		$pages = array_column( $this->tree->pages(), null, 'id' );
-		$paths = isset( $pages[ $page_id ] ) ? self::paths( array( $pages[ $page_id ] ), $pages, '' ) : array();
-		$files = array();
+		$root = $this->tree->get( array( $page_id ) )[ $page_id ] ?? null;
+
+		if ( ! $root ) {
+			return array();
+		}
+
+		$branch = $this->tree->branch( $page_id );
+		$pages  = array( $page_id => $root ) + array_column( array_merge( array(), ...array_values( $branch ) ), null, 'id' );
+		$paths  = self::paths( array( $root ), $branch, '' );
+		$files  = array();
 
 		foreach ( $paths as $id => $path ) {
 			$body  = $this->converter->to_markdown( (string) get_post_field( 'post_content', $id, 'raw' ) );
@@ -60,12 +67,12 @@ final class Exporter {
 	/**
 	 * Paths of pages and their subpages, without extension.
 	 *
-	 * @param array<int, array{id: int, parent: int, title: string}> $siblings Pages of a folder.
-	 * @param array<int, array{id: int, parent: int, title: string}> $pages    Every page, by ID.
-	 * @param string                                                 $folder   Folder, with a slash at the end.
+	 * @param array<int, array{id: int, title: string}>       $siblings  Pages of a folder.
+	 * @param array<int, list<array{id: int, title: string}>> $by_parent Pages by the page they're in.
+	 * @param string                                          $folder    Folder, with a slash at the end.
 	 * @return array<int, string> Paths by page ID.
 	 */
-	private static function paths( array $siblings, array $pages, string $folder ): array {
+	private static function paths( array $siblings, array $by_parent, string $folder ): array {
 		$paths = array();
 		$names = array();
 
@@ -82,8 +89,7 @@ final class Exporter {
 			$names[ strtolower( $path ) ] = true;
 			$paths[ $page['id'] ]         = $folder . $path;
 
-			$subpages = array_filter( $pages, static fn( array $subpage ): bool => $subpage['parent'] === $page['id'] );
-			$paths   += self::paths( $subpages, $pages, "{$folder}{$path}/" );
+			$paths += self::paths( $by_parent[ $page['id'] ] ?? array(), $by_parent, "{$folder}{$path}/" );
 		}
 
 		return $paths;

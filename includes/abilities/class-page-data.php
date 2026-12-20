@@ -92,7 +92,7 @@ final class Page_Data {
 	 * @return array{subpages: list<array{id: int, title: string, icon: string}>, subpages_total: int}
 	 */
 	public function subpages( int $page_id, int $limit ): array {
-		$subpages = $this->tree->by_parent()[ $page_id ] ?? array();
+		$subpages = $this->tree->children( $page_id, 0, $limit );
 
 		return array(
 			'subpages'       => array_map(
@@ -101,9 +101,9 @@ final class Page_Data {
 					'title' => self::text( $page['title'] ),
 					'icon'  => $page['icon'],
 				),
-				array_slice( $subpages, 0, $limit )
+				$subpages['pages']
 			),
-			'subpages_total' => count( $subpages ),
+			'subpages_total' => $subpages['total'],
 		);
 	}
 

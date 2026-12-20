@@ -8,6 +8,7 @@
 namespace Tinta\Tests\Abilities;
 
 use Tinta\Docs\Post_Type;
+use Tinta\Docs\Tree;
 use Tinta\Roles\Roles;
 use Tinta\Workspace\Screen;
 use Tinta\Workspace\Settings;
@@ -387,7 +388,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 		$this->assertSame( array( 'First & best', '🚀', 'Handbook / First & best' ), array( $created['title'], $created['icon'], $created['path'] ) );
 		$this->assertSame( 'private', get_post_status( $created['id'] ) );
 		$this->assertStringContainsString( '<li>One</li>', get_post( $created['id'] )->post_content );
-		$this->assertSame( array( 0, 1 ), array( get_post( $created['id'] )->menu_order, get_post( $second )->menu_order ) );
+		$this->assertSame( array( $created['id'], $second ), array_column( ( new Tree() )->children( $parent_id )['pages'], 'id' ) );
 	}
 
 	/**
@@ -453,7 +454,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 		);
 
 		$this->assertSame( 'Handbook / Moved', $result['path'] );
-		$this->assertSame( array( 0, 1 ), array( get_post( $first )->menu_order, get_post( $moved )->menu_order ) );
+		$this->assertSame( array( $first, $moved ), array_column( ( new Tree() )->children( $handbook )['pages'], 'id' ) );
 	}
 
 	/**
@@ -624,7 +625,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 	 * @param string $markdown  Content.
 	 */
 	private function create( string $title, int $parent_id = 0, string $icon = '', string $markdown = '' ): int {
-		$pages     = new \Tinta\Docs\Pages( new \Tinta\Docs\Tree( new \Tinta\Cache\Cache() ), new Post_Type( new \Tinta\Docs\Tree( new \Tinta\Cache\Cache() ) ) );
+		$pages     = new \Tinta\Docs\Pages( new \Tinta\Docs\Tree(), new Post_Type( new \Tinta\Docs\Tree() ) );
 		$converter = new \Tinta\Markdown\Converter();
 
 		return $pages->create(

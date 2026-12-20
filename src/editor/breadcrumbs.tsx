@@ -10,7 +10,6 @@ import type { MouseEvent } from 'react';
 
 import { pageUrl } from '../app/config';
 import { store as workspaceStore, type TreePage } from '../app/store';
-import { ancestorsOf } from '../app/tree-utils';
 import { navigateTo } from '../app/use-page-route';
 
 /**
@@ -20,13 +19,10 @@ import { navigateTo } from '../app/use-page-route';
  * @param props.pageId Open page.
  */
 export function Breadcrumbs( { pageId }: { pageId: number } ) {
-	const pages = useSelect(
-		( select ) => select( workspaceStore ).getPages() ?? [],
-		[]
+	const trail = useSelect(
+		( select ) => select( workspaceStore ).getTrail( pageId ),
+		[ pageId ]
 	);
-	const trail = [ ...ancestorsOf( pageId, pages ).reverse(), pageId ]
-		.map( ( id ) => pages.find( ( page ) => page.id === id ) )
-		.filter( ( page ): page is TreePage => !! page );
 
 	if ( ! trail.length ) {
 		return null;

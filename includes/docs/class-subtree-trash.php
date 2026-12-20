@@ -14,62 +14,77 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Trashing a page trashes its subpages; restoring it brings them back; deleting
  * it deletes them. Only administrators delete pages for good (core still empties
- * the trash after 30 days).
+ * the trash after 30 days). A big subtree goes to the trash, or comes back, a
+ * step at a time: the first step runs right away and cron does the rest.
  */
 final class Subtree_Trash {
 
 	public const TRASHED_WITH_META = '_tinta_trashed_with';
 
+	/**
+	 * Cron hook that carries on a cascade too big for one request.
+	 */
+	public const CONTINUE_HOOK = 'tinta_continue_subtree_trash';
+
+	/**
+	 * Subpages trashed or restored per step.
+	 */
+	public const STEP = 100;
+
+	/**
+	 * Seconds a cron run keeps taking steps.
+	 */
+	private const CRON_SECONDS = 20;
+
 	private const BATCH = 100;
 
 	/**
-	 * Hooks trash, restore and delete.
+	 * Whether a cascade is running, so the pages it moves don't start their own.
+	 *
+	 * @var bool
+	 */
+	private bool $cascading = false;
+
+	/**
+	 * Subpages another plugin kept from moving, so the cascade doesn't retry them.
+	 *
+	 * @var int[]
+	 */
+	private array $skipped = array();
+
+	/**
+	 * Sets the tree the subpages come from.
+	 *
+	 * @param Tree $tree Page tree.
+	 */
+	public function __construct( private Tree $tree ) {}
+
+	/**
+	 * Hooks trash, restore, delete and the cron step.
 	 */
 	public function register(): void {
 		add_action( 'trashed_post', array( $this, 'trash_subpages' ) );
 		add_action( 'untrashed_post', array( $this, 'restore_subpages' ) );
 		add_action( 'before_delete_post', array( $this, 'delete_subpages' ), 10, 2 );
 		add_filter( 'pre_delete_post', array( $this, 'allow_delete' ), 10, 2 );
+		add_action( self::CONTINUE_HOOK, array( $this, 'continue_cascade' ), 10, 2 );
 	}
 
 	/**
-	 * Trashes the subpages of a trashed page, marked with the page the user trashed.
+	 * Trashes the subpages of a page the user trashed, marked with that page.
 	 *
 	 * @param int $post_id Trashed post ID.
 	 */
 	public function trash_subpages( int $post_id ): void {
-		if ( Post_Type::NAME !== get_post_type( $post_id ) ) {
-			return;
+		if ( ! $this->cascading && Post_Type::NAME === get_post_type( $post_id ) ) {
+			$this->cascade( 'trash', $post_id, 0 );
 		}
-
-		$root_id = (int) get_post_meta( $post_id, self::TRASHED_WITH_META, true );
-		$root_id = $root_id ? $root_id : $post_id;
-
-		$done = array();
-
-		do {
-			$children = array_diff(
-				$this->query_ids(
-					array(
-						'post_parent' => $post_id,
-						'post_status' => 'private',
-					)
-				),
-				$done
-			);
-
-			foreach ( $children as $child_id ) {
-				update_post_meta( $child_id, self::TRASHED_WITH_META, $root_id );
-				wp_trash_post( $child_id );
-				$done[] = $child_id;
-			}
-		} while ( $children );
 	}
 
 	/**
-	 * Restores the subpages trashed along with a page, which restores theirs in turn.
-	 * Subpages trashed on their own earlier stay in the trash. A page whose parent
-	 * is gone or still in the trash goes back to the top level.
+	 * Restores the subpages trashed along with a page. Subpages trashed on their
+	 * own earlier stay in the trash. A page the user restores whose parent is
+	 * gone or still in the trash goes back to the top level.
 	 *
 	 * @param int $post_id Restored post ID.
 	 */
@@ -79,18 +94,21 @@ final class Subtree_Trash {
 		}
 
 		delete_post_meta( $post_id, self::TRASHED_WITH_META );
-		$this->move_to_top_if_orphaned( $post_id );
 
-		$done = array();
+		if ( ! $this->cascading ) {
+			$this->move_to_top_if_orphaned( $post_id );
+			$this->cascade( 'restore', $post_id, 0 );
+		}
+	}
 
-		do {
-			$subpages = array_diff( $this->trashed_subpages( $post_id ), $done );
-
-			foreach ( $subpages as $subpage_id ) {
-				wp_untrash_post( $subpage_id );
-				$done[] = $subpage_id;
-			}
-		} while ( $subpages );
+	/**
+	 * Carries on a cascade from cron, for as many steps as fit in a run.
+	 *
+	 * @param string $action  `trash` or `restore`.
+	 * @param int    $page_id Page the user trashed or restored.
+	 */
+	public function continue_cascade( string $action, int $page_id ): void {
+		$this->cascade( $action, $page_id, time() + self::CRON_SECONDS );
 	}
 
 	/**
@@ -131,6 +149,107 @@ final class Subtree_Trash {
 			&& ! current_user_can( 'tinta_manage' );
 
 		return $is_refused ? false : $delete;
+	}
+
+	/**
+	 * Trashes or restores a page's subpages a step at a time, until none are
+	 * left or this run's share is done, then leaves the rest to cron.
+	 *
+	 * @param string $action  `trash` or `restore`.
+	 * @param int    $page_id Page the user trashed or restored.
+	 * @param int    $until   Timestamp to stop at; 0 to stop after one step's worth of pages.
+	 */
+	private function cascade( string $action, int $page_id, int $until ): void {
+		$this->cascading = true;
+		$count           = 0;
+
+		do {
+			$ids    = 'trash' === $action ? $this->next_to_trash( $page_id ) : $this->next_to_restore( $page_id );
+			$moved  = $ids && ( 'trash' === $action ? $this->trash( $ids, $page_id ) : $this->restore( $ids ) );
+			$count += count( $ids );
+		} while ( $moved && ( $until ? time() < $until : $count < self::STEP ) );
+
+		$this->cascading = false;
+		$this->skipped   = array();
+
+		if ( $moved && ! wp_next_scheduled( self::CONTINUE_HOOK, array( $action, $page_id ) ) ) {
+			wp_schedule_single_event( time(), self::CONTINUE_HOOK, array( $action, $page_id ) );
+		}
+	}
+
+	/**
+	 * The next subpages to trash, deepest first, so the ones left stay connected to the page.
+	 *
+	 * @param int $page_id Trashed page.
+	 * @return int[]
+	 */
+	private function next_to_trash( int $page_id ): array {
+		$ids = array_diff( array_reverse( $this->tree->subtree( $page_id ) ), array( $page_id ), $this->skipped );
+
+		return array_slice( array_values( $ids ), 0, self::STEP );
+	}
+
+	/**
+	 * The next subpages to restore: those trashed with an ancestor, right inside a restored page.
+	 *
+	 * @param int $page_id Restored page.
+	 * @return int[]
+	 */
+	private function next_to_restore( int $page_id ): array {
+		$ids = $this->query_ids(
+			array(
+				'post_parent__in' => $this->tree->subtree( $page_id ),
+				'post_status'     => 'trash',
+				'meta_key'        => self::TRASHED_WITH_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Narrowed by post_parent; restore only.
+				'posts_per_page'  => self::STEP + count( $this->skipped ),
+			)
+		);
+
+		return array_slice( array_values( array_diff( $ids, $this->skipped ) ), 0, self::STEP );
+	}
+
+	/**
+	 * Trashes subpages, marked with the page the user trashed.
+	 *
+	 * @param int[] $ids     Subpage IDs.
+	 * @param int   $root_id Page the user trashed.
+	 * @return bool Whether any went to the trash.
+	 */
+	private function trash( array $ids, int $root_id ): bool {
+		$trashed = false;
+
+		foreach ( $ids as $id ) {
+			update_post_meta( $id, self::TRASHED_WITH_META, $root_id );
+
+			if ( wp_trash_post( $id ) ) {
+				$trashed = true;
+			} else {
+				delete_post_meta( $id, self::TRASHED_WITH_META );
+				$this->skipped[] = $id;
+			}
+		}
+
+		return $trashed;
+	}
+
+	/**
+	 * Restores subpages.
+	 *
+	 * @param int[] $ids Subpage IDs.
+	 * @return bool Whether any came back.
+	 */
+	private function restore( array $ids ): bool {
+		$restored = false;
+
+		foreach ( $ids as $id ) {
+			if ( wp_untrash_post( $id ) ) {
+				$restored = true;
+			} else {
+				$this->skipped[] = $id;
+			}
+		}
+
+		return $restored;
 	}
 
 	/**

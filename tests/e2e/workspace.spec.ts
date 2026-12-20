@@ -10,6 +10,7 @@ import {
 import {
 	ADMIN,
 	createPage,
+	createPages,
 	deleteAllPages,
 	deletePost,
 	getPage,
@@ -132,6 +133,36 @@ test.describe( 'Workspace', () => {
 		await expect(
 			editor.canvas.getByRole( 'textbox', { name: 'Untitled' } )
 		).toHaveText( 'Handbook' );
+	} );
+
+	test( 'loads each branch when it opens, a hundred pages at a time', async ( {
+		admin,
+		page,
+		requestUtils,
+	} ) => {
+		const archive = await createPage( requestUtils, 'Archive' );
+		await createPages(
+			requestUtils,
+			Array.from(
+				{ length: 102 },
+				( _, index ) =>
+					`Note ${ String( index + 1 ).padStart( 3, '0' ) }`
+			),
+			archive
+		);
+		await admin.visitAdminPage( 'admin.php', 'page=tinta' );
+		await expect( sidebarLink( page, 'Archive' ) ).toBeVisible();
+		await expect( sidebarLink( page, 'Note 001' ) ).toHaveCount( 0 );
+
+		await page.getByRole( 'button', { name: 'Expand “Archive”' } ).click();
+		await expect( sidebarLink( page, 'Note 100' ) ).toBeVisible();
+		await expect( sidebarLink( page, 'Note 101' ) ).toHaveCount( 0 );
+
+		await page.getByRole( 'button', { name: 'Show 2 more pages' } ).click();
+		await expect( sidebarLink( page, 'Note 102' ) ).toBeVisible();
+		await expect(
+			page.getByRole( 'button', { name: /more page/ } )
+		).toHaveCount( 0 );
 	} );
 
 	test( 'shows pages other people create, on the next Heartbeat', async ( {
@@ -504,12 +535,15 @@ test.describe( 'Moving pages', () => {
  */
 async function topLevelTitles( requestUtils: RequestUtils ) {
 	const tree = await requestUtils.rest< {
-		pages: { title: string; parent: number }[];
-	} >( { path: '/tinta/v1/tree' } );
+		levels: { pages: number[] }[];
+		pages: { id: number; title: string }[];
+	} >( { path: '/tinta/v1/tree', params: { parents: 0 } } );
 
-	return tree.pages
-		.filter( ( { parent } ) => ! parent )
-		.map( ( { title } ) => title );
+	const titles = new Map(
+		tree.pages.map( ( { id, title } ) => [ id, title ] )
+	);
+
+	return tree.levels[ 0 ].pages.map( ( id ) => titles.get( id ) ?? '' );
 }
 
 /**

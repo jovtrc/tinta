@@ -30,9 +30,9 @@ export function Dialogs( { currentId, onOpen }: DialogsProps ) {
 	const dialog = useSelect( ( select ) => select( uiStore ).getDialog(), [] );
 	const page = useSelect(
 		( select ) =>
-			select( workspaceStore )
-				.getPages()
-				?.find( ( item ) => item.id === dialog?.pageId ),
+			dialog?.pageId
+				? select( workspaceStore ).getPage( dialog.pageId )
+				: undefined,
 		[ dialog ]
 	);
 	const { closeDialog } = useDispatch( uiStore );

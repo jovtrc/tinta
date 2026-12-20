@@ -7,6 +7,7 @@
 
 namespace Tinta\Tests\Setup;
 
+use Tinta\Docs\Tree;
 use Tinta\Setup\Installer;
 use Tinta\Tests\Workspace\Public_Content_Test;
 use Tinta\Workspace\Settings;
@@ -90,5 +91,17 @@ final class Installer_Test extends WP_UnitTestCase {
 
 		$this->assertTrue( Settings::is_workspace_mode() );
 		$this->assertSame( TINTA_VERSION, get_option( Installer::VERSION_OPTION ) );
+	}
+
+	/**
+	 * Updating drops the whole-tree cache older versions kept.
+	 */
+	public function test_upgrade_drops_the_old_tree_cache(): void {
+		update_option( Installer::VERSION_OPTION, '0.3.1' );
+		set_transient( Tree::LEGACY_CACHE_KEY, array( 'pages' => array() ) );
+
+		Installer::install();
+
+		$this->assertFalse( get_transient( Tree::LEGACY_CACHE_KEY ) );
 	}
 }

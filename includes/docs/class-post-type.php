@@ -15,6 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * Registers `tinta_doc`, the workspace page, and its icon meta. Pages nest up
  * to 5 levels, under other pages in the tree only, never inside themselves:
  * REST says why it refuses a parent, and other writes keep the current one.
+ * A page created through REST without a position goes last.
  */
 final class Post_Type {
 
@@ -37,6 +38,7 @@ final class Post_Type {
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_post_type' ) );
 		add_filter( 'rest_pre_insert_' . self::NAME, array( $this, 'check_parent' ) );
+		add_filter( 'rest_pre_insert_' . self::NAME, array( $this, 'place_last' ), 10, 2 );
 		add_filter( 'wp_insert_post_parent', array( $this, 'keep_valid_parent' ), 10, 3 );
 	}
 
@@ -63,6 +65,21 @@ final class Post_Type {
 		}
 
 		return $this->parent_error( (int) ( $prepared_post->ID ?? 0 ), $parent_id ) ?? $prepared_post;
+	}
+
+	/**
+	 * Puts a page created without a position after its siblings.
+	 *
+	 * @param \stdClass|WP_Error $prepared_post Page about to be saved through REST.
+	 * @param \WP_REST_Request   $request       Request.
+	 * @return \stdClass|WP_Error
+	 */
+	public function place_last( $prepared_post, $request ) {
+		if ( ! is_wp_error( $prepared_post ) && empty( $prepared_post->ID ) && ! isset( $request['menu_order'] ) ) {
+			$prepared_post->menu_order = $this->tree->next_order( (int) ( $prepared_post->post_parent ?? 0 ) );
+		}
+
+		return $prepared_post;
 	}
 
 	/**

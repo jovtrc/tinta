@@ -1,5 +1,5 @@
 /**
- * Refetches the page tree when a Heartbeat tick reports a newer generation,
+ * Reads the page tree again when a Heartbeat tick reports a newer generation,
  * so other people's changes show up without a reload.
  */
 import { useDispatch, useSelect } from '@wordpress/data';
@@ -11,14 +11,16 @@ import { store as workspaceStore } from './store';
 const NAMESPACE = 'tinta/tree-refresh';
 
 /**
- * Asks for the generation on each tick and refetches when it changed.
+ * Asks for the generation on each tick and reads the tree again when it changed.
+ *
+ * @param pageId Open page, to keep its branch.
  */
-export function useTreeRefresh() {
+export function useTreeRefresh( pageId: number ) {
 	const generation = useSelect(
 		( select ) => select( workspaceStore ).getGeneration(),
 		[]
 	);
-	const { invalidateResolution } = useDispatch( workspaceStore );
+	const { refreshTree } = useDispatch( workspaceStore );
 
 	useEffect( () => {
 		if ( generation === null ) {
@@ -38,7 +40,7 @@ export function useTreeRefresh() {
 			( response: Record< string, unknown > ) => {
 				const latest = response.tinta_tree;
 				if ( typeof latest === 'number' && latest !== generation ) {
-					invalidateResolution( 'getPages', [] );
+					refreshTree( pageId );
 				}
 			}
 		);
@@ -47,5 +49,5 @@ export function useTreeRefresh() {
 			removeAction( 'heartbeat.send', NAMESPACE );
 			removeAction( 'heartbeat.tick', NAMESPACE );
 		};
-	}, [ generation, invalidateResolution ] );
+	}, [ generation, pageId, refreshTree ] );
 }

@@ -11,7 +11,6 @@ import {
 } from '@wordpress/commands';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { useEffect, useMemo } from '@wordpress/element';
-import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
 import {
 	cog,
@@ -29,13 +28,13 @@ import {
 import { config, MAX_DEPTH } from './config';
 import { useFullscreen } from './fullscreen-mode';
 import { useSidebar } from './sidebar/use-sidebar';
-import { store as workspaceStore, type TreePage } from './store';
+import { store as workspaceStore } from './store';
 import { store as prefsStore } from './store/prefs';
 import { store as uiStore } from './store/ui';
-import { ancestorsOf, levelOf } from './tree-utils';
 import { useCreatePage } from './use-create-page';
 import { useExportPage } from './use-export-page';
 import { navigateTo } from './use-page-route';
+import { titleOf, usePageSearch } from './use-page-search';
 
 const MAX_RESULTS = 10;
 
@@ -67,10 +66,7 @@ export function WorkspaceCommands( {
 			isPinned: select( prefsStore )
 				.getPrefs()
 				.pinned.includes( currentId ),
-			level: levelOf(
-				currentId,
-				select( workspaceStore ).getPages() ?? []
-			),
+			level: select( workspaceStore ).getTrail( currentId ).length,
 		} ),
 		[ currentId ]
 	);
@@ -183,63 +179,42 @@ export function WorkspaceCommands( {
 }
 
 /**
- * Pages whose title contains the search, with their path. Runs inside core's
- * palette, outside the workspace's React tree, so it opens pages by URL.
+ * Pages whose title contains the search, found on the server, with their
+ * path. Runs inside core's palette, outside the workspace's React tree, so it
+ * opens pages by URL.
  *
  * @param props        Props.
  * @param props.search Text typed in the palette.
  */
 function usePageCommands( { search }: { search: string } ) {
-	const pages = useSelect(
-		( select ) => select( workspaceStore ).getPages(),
-		[]
-	);
+	const { pages, isLoading } = usePageSearch( search, {
+		perPage: MAX_RESULTS,
+		enabled: !! search.trim(),
+	} );
 
 	const commands = useMemo( () => {
-		const term = search.trim().toLowerCase();
-		if ( ! pages || ! term ) {
-			return [];
-		}
+		return pages.map( ( page ) => {
+			const path = page.path
+				.map( ( title ) => titleOf( { title } ) )
+				.join( ' › ' );
+			const label = path
+				? `${ titleOf( page ) } (${ path })`
+				: titleOf( page );
 
-		return pages
-			.filter( ( page ) =>
-				titleOf( page ).toLowerCase().includes( term )
-			)
-			.slice( 0, MAX_RESULTS )
-			.map( ( page ) => {
-				const path = ancestorsOf( page.id, pages )
-					.reverse()
-					.map( ( id ) =>
-						titleOf( pages.find( ( item ) => item.id === id )! )
-					)
-					.join( ' › ' );
-				const label = path
-					? `${ titleOf( page ) } (${ path })`
-					: titleOf( page );
+			return {
+				name: `tinta/page-${ page.id }`,
+				label,
+				searchLabel: label,
+				icon: pageIcon,
+				callback: ( { close }: { close: () => void } ) => {
+					close();
+					navigateTo( page.id );
+				},
+			};
+		} );
+	}, [ pages ] );
 
-				return {
-					name: `tinta/page-${ page.id }`,
-					label,
-					searchLabel: label,
-					icon: pageIcon,
-					callback: ( { close }: { close: () => void } ) => {
-						close();
-						navigateTo( page.id );
-					},
-				};
-			} );
-	}, [ pages, search ] );
-
-	return { commands, isLoading: ! pages };
-}
-
-/**
- * A page's title as text, or "Untitled".
- *
- * @param page Page.
- */
-function titleOf( page: TreePage ): string {
-	return decodeEntities( page.title ) || __( 'Untitled', 'tinta' );
+	return { commands, isLoading };
 }
 
 /**

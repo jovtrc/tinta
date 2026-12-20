@@ -7,21 +7,20 @@
 
 namespace Tinta\Tests\Docs;
 
-use Tinta\Cache\Cache;
 use Tinta\Docs\Tree;
 use Tinta\Workspace\Settings;
 use WP_UnitTestCase;
 
 /**
- * The tree lists private pages, is cached, and clears only when the tree changes.
+ * The tree reads pages a level at a time, finds them by title, and bumps its
+ * generation only when the tree changes.
  *
  * @covers \Tinta\Docs\Tree
- * @covers \Tinta\Cache\Cache
  */
 final class Tree_Test extends WP_UnitTestCase {
 
 	/**
-	 * Reads the tree the plugin keeps up to date.
+	 * Reads the tree.
 	 *
 	 * @var Tree
 	 */
@@ -33,49 +32,134 @@ final class Tree_Test extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$this->tree = new Tree( new Cache() );
+		$this->tree = new Tree();
 	}
 
 	/**
-	 * Pages come in tree order with their icons; trashed pages are left out.
+	 * A level comes in order, with icons and subpage counts; trashed pages are left out.
 	 */
-	public function test_lists_private_pages_in_order(): void {
+	public function test_lists_a_level_in_order(): void {
 		$second = $this->create_page( 'Roadmap', array( 'menu_order' => 1 ) );
 		$first  = $this->create_page( 'Handbook' );
-		$child  = $this->create_page( 'Onboarding', array( 'post_parent' => $first ) );
+		$this->create_page( 'Onboarding', array( 'post_parent' => $first ) );
 		$this->create_page( 'Old notes', array( 'post_status' => 'trash' ) );
+		$this->create_page(
+			'Old subpage',
+			array(
+				'post_parent' => $second,
+				'post_status' => 'trash',
+			) 
+		);
 		update_post_meta( $first, '_tinta_icon', '📘' );
 
 		$this->assertSame(
 			array(
-				$this->entry( $first, 0, 0, 'Handbook', '📘' ),
-				$this->entry( $child, $first, 0, 'Onboarding', '' ),
-				$this->entry( $second, 0, 1, 'Roadmap', '' ),
+				'pages' => array(
+					$this->entry( $first, 0, 'Handbook', '📘', 1 ),
+					$this->entry( $second, 0, 'Roadmap', '', 0 ),
+				),
+				'total' => 2,
 			),
-			$this->tree->pages()
+			$this->tree->children( 0 )
 		);
 		$this->assertSame( $first, $this->tree->first_page_id() );
 	}
 
 	/**
-	 * The cached tree is served until a tree change clears it.
+	 * A long level comes in parts, with the number of pages in all.
 	 */
-	public function test_serves_the_cached_tree_until_the_tree_changes(): void {
-		global $wpdb;
+	public function test_lists_a_long_level_in_parts(): void {
+		$parent_id = $this->create_page( 'Tasks' );
+		$ids       = array();
+		for ( $i = 0; $i < 5; $i++ ) {
+			$ids[] = $this->create_page(
+				"Task {$i}",
+				array(
+					'post_parent' => $parent_id,
+					'menu_order'  => $i,
+				) 
+			);
+		}
 
-		$page_id = $this->create_page( 'Handbook' );
-		$this->tree->pages();
+		$level = $this->tree->children( $parent_id, 2, 2 );
 
-		$wpdb->update( $wpdb->posts, array( 'post_title' => 'Changed behind the cache' ), array( 'ID' => $page_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Bypasses hooks on purpose.
-		$this->assertSame( 'Handbook', $this->tree->pages()[0]['title'] );
+		$this->assertSame( array_slice( $ids, 2, 2 ), array_column( $level['pages'], 'id' ) );
+		$this->assertSame( 5, $level['total'] );
+	}
 
-		wp_update_post(
+	/**
+	 * Pages come with every page they're inside, so paths can be shown.
+	 */
+	public function test_reads_pages_with_their_ancestors(): void {
+		$handbook = $this->create_page( 'Handbook' );
+		$people   = $this->create_page( 'People', array( 'post_parent' => $handbook ) );
+		$holidays = $this->create_page( 'Holidays', array( 'post_parent' => $people ) );
+		$roadmap  = $this->create_page( 'Roadmap' );
+		$pages    = $this->tree->with_ancestors( array( $holidays, $roadmap, 999999 ) );
+
+		$this->assertEqualsCanonicalizing( array( $handbook, $people, $holidays, $roadmap ), array_keys( $pages ) );
+		$this->assertSame( array( $people, $handbook ), Tree::ancestors( $holidays, $pages ) );
+		$this->assertSame( 1, $pages[ $people ]['subpages'] );
+	}
+
+	/**
+	 * A subtree is a page and everything inside it, at any level, and has a height.
+	 */
+	public function test_lists_a_subtree(): void {
+		$page_id    = $this->create_page( 'Handbook' );
+		$child      = $this->create_page( 'People', array( 'post_parent' => $page_id ) );
+		$grandchild = $this->create_page( 'Holidays', array( 'post_parent' => $child ) );
+		$this->create_page( 'Roadmap' );
+
+		$this->assertSame( array( $page_id, $child, $grandchild ), $this->tree->subtree( $page_id ) );
+		$this->assertSame( array( $grandchild ), $this->tree->subtree( $grandchild ) );
+		$this->assertSame( 3, $this->tree->height( $page_id ) );
+		$this->assertSame( 1, $this->tree->height( $grandchild ) );
+	}
+
+	/**
+	 * A branch groups the pages inside a page by parent, down to some levels.
+	 */
+	public function test_reads_a_branch_by_parent(): void {
+		$handbook = $this->create_page( 'Handbook' );
+		$people   = $this->create_page( 'People', array( 'post_parent' => $handbook ) );
+		$holidays = $this->create_page( 'Holidays', array( 'post_parent' => $people ) );
+
+		$this->assertSame( array( $people, $holidays ), array_column( array_merge( ...array_values( $this->tree->branch( $handbook ) ) ), 'id' ) );
+		$this->assertSame( array( $handbook ), array_keys( $this->tree->branch( $handbook, 1 ) ) );
+	}
+
+	/**
+	 * Titles are found anywhere in the tree, those starting with the text first.
+	 */
+	public function test_finds_pages_by_title(): void {
+		$handbook = $this->create_page( 'Team handbook' );
+		$hand     = $this->create_page( 'Handover notes', array( 'post_parent' => $handbook ) );
+		$this->create_page( 'Roadmap' );
+		$this->create_page( 'Handbook draft', array( 'post_status' => 'trash' ) );
+
+		$this->assertSame( array( $hand, $handbook ), array_column( $this->tree->find( 'hand', 10 ), 'id' ) );
+		$this->assertSame( array( $handbook ), array_column( $this->tree->find( 'hand', 10, array( $hand ) ), 'id' ) );
+		$this->assertSame( array(), $this->tree->find( '%', 10 ) );
+	}
+
+	/**
+	 * New pages go after their siblings, with room left between positions.
+	 */
+	public function test_puts_new_pages_last(): void {
+		$parent_id = $this->create_page( 'Handbook' );
+
+		$this->assertSame( 0, $this->tree->next_order( $parent_id ) );
+
+		$this->create_page(
+			'People',
 			array(
-				'ID'         => $page_id,
-				'post_title' => 'Team handbook',
-			)
+				'post_parent' => $parent_id,
+				'menu_order'  => 7,
+			) 
 		);
-		$this->assertSame( 'Team handbook', $this->tree->pages()[0]['title'] );
+
+		$this->assertSame( 7 + Tree::GAP, $this->tree->next_order( $parent_id ) );
 	}
 
 	/**
@@ -96,19 +180,6 @@ final class Tree_Test extends WP_UnitTestCase {
 		$this->assert_generation_bumps( fn() => update_post_meta( $page_id, '_tinta_icon', '🚀' ) );
 		$this->assert_generation_bumps( fn() => wp_trash_post( $page_id ) );
 		$this->assert_generation_bumps( fn() => wp_delete_post( $page_id, true ) );
-	}
-
-	/**
-	 * A subtree is a page and everything inside it, at any level.
-	 */
-	public function test_lists_a_subtree(): void {
-		$page_id    = $this->create_page( 'Handbook' );
-		$child      = $this->create_page( 'People', array( 'post_parent' => $page_id ) );
-		$grandchild = $this->create_page( 'Holidays', array( 'post_parent' => $child ) );
-		$this->create_page( 'Roadmap' );
-
-		$this->assertSame( array( $page_id, $child, $grandchild ), $this->tree->subtree( $page_id ) );
-		$this->assertSame( array( $grandchild ), $this->tree->subtree( $grandchild ) );
 	}
 
 	/**
@@ -173,22 +244,22 @@ final class Tree_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A tree entry.
+	 * A page as the tree lists it.
 	 *
 	 * @param int    $id        Page ID.
 	 * @param int    $parent_id Parent ID.
-	 * @param int    $order     Sibling order.
 	 * @param string $title     Title.
 	 * @param string $icon      Emoji.
-	 * @return array{id: int, parent: int, order: int, title: string, icon: string}
+	 * @param int    $subpages  Pages right inside it.
+	 * @return array{id: int, parent: int, title: string, icon: string, subpages: int}
 	 */
-	private function entry( int $id, int $parent_id, int $order, string $title, string $icon ): array {
+	private function entry( int $id, int $parent_id, string $title, string $icon, int $subpages ): array {
 		return array(
-			'id'     => $id,
-			'parent' => $parent_id,
-			'order'  => $order,
-			'title'  => $title,
-			'icon'   => $icon,
+			'id'       => $id,
+			'parent'   => $parent_id,
+			'title'    => $title,
+			'icon'     => $icon,
+			'subpages' => $subpages,
 		);
 	}
 }

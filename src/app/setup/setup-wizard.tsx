@@ -77,7 +77,7 @@ export function SetupWizard( { onClose }: { onClose: () => void } ) {
 		'mode',
 	];
 	const hasPages = useSelect(
-		( select ) => !! select( workspaceStore ).getPages()?.length,
+		( select ) => !! select( workspaceStore ).getLevel( 0 )?.total,
 		[]
 	);
 	const [ index, setIndex ] = useState( 0 );

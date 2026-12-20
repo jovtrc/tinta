@@ -7,6 +7,7 @@
 
 namespace Tinta\Tests\Docs;
 
+use Tinta\Docs\Tree;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_UnitTestCase;
@@ -42,6 +43,25 @@ final class Post_Type_Test extends WP_UnitTestCase {
 		$sixth = $this->create_through_rest( $fifth->get_data()['id'] );
 		$this->assertSame( 400, $sixth->get_status() );
 		$this->assertSame( 'tinta_too_deep', $sixth->get_data()['code'] );
+	}
+
+	/**
+	 * A page created through REST without a position goes after its siblings.
+	 */
+	public function test_rest_pages_go_last(): void {
+		$parent_id = $this->create_page( 0 );
+		self::factory()->post->create(
+			array(
+				'post_type'   => 'tinta_doc',
+				'post_status' => 'private',
+				'post_parent' => $parent_id,
+				'menu_order'  => 3,
+			)
+		);
+
+		$page = $this->create_through_rest( $parent_id )->get_data();
+
+		$this->assertSame( 3 + Tree::GAP, $page['menu_order'] );
 	}
 
 	/**

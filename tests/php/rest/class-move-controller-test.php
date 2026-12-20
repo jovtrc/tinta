@@ -7,7 +7,6 @@
 
 namespace Tinta\Tests\Rest;
 
-use Tinta\Cache\Cache;
 use Tinta\Docs\Tree;
 use Tinta\Roles\Roles;
 use WP_REST_Request;
@@ -35,21 +34,54 @@ final class Move_Controller_Test extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$this->tree = new Tree( new Cache() );
+		$this->tree = new Tree();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => Roles::MEMBER ) ) );
 	}
 
 	/**
-	 * Siblings are renumbered around the moved page.
+	 * A move writes only the moved page when its neighbours leave room.
 	 */
 	public function test_reorders_siblings(): void {
+		$a = $this->create_page( 'A', 0, 0 );
+		$b = $this->create_page( 'B', 0, Tree::GAP );
+		$c = $this->create_page( 'C', 0, 2 * Tree::GAP );
+
+		$this->assertSame( 200, $this->move( $c, 0, 0 )->get_status() );
+		$this->assertSame( 200, $this->move( $a, 0, 1 )->get_status() );
+
+		$this->assertSame( array( $c, $a, $b ), $this->top_level() );
+		$this->assertSame( Tree::GAP, (int) get_post_field( 'menu_order', $b ) );
+		$this->assertSame( -Tree::GAP, (int) get_post_field( 'menu_order', $c ) );
+	}
+
+	/**
+	 * With no room between two pages, the siblings are spread out again.
+	 */
+	public function test_spreads_siblings_out_when_there_is_no_room(): void {
 		$a = $this->create_page( 'A', 0, 0 );
 		$b = $this->create_page( 'B', 0, 1 );
 		$c = $this->create_page( 'C', 0, 2 );
 
-		$this->assertSame( 200, $this->move( $c, 0, 0 )->get_status() );
+		$this->move( $c, 0, 1 );
 
-		$this->assertSame( array( $c, $a, $b ), array_column( $this->tree->pages(), 'id' ) );
+		$this->assertSame( array( $a, $c, $b ), $this->top_level() );
+		$this->assertSame( 2 * Tree::GAP, (int) get_post_field( 'menu_order', $b ) );
+	}
+
+	/**
+	 * Without a position, the page goes last.
+	 */
+	public function test_moves_last_without_a_position(): void {
+		$handbook = $this->create_page( 'Handbook' );
+		$people   = $this->create_page( 'People', $handbook, 5 );
+		$roadmap  = $this->create_page( 'Roadmap' );
+
+		$request = new WP_REST_Request( 'POST', "/tinta/v1/docs/{$roadmap}/move" );
+		$request->set_body_params( array( 'parent' => $handbook ) );
+		$response = rest_get_server()->dispatch( $request );
+
+		$this->assertSame( 5 + Tree::GAP, $response->get_data()['order'] );
+		$this->assertSame( array( $people, $roadmap ), array_column( $this->tree->children( $handbook )['pages'], 'id' ) );
 	}
 
 	/**
@@ -101,6 +133,15 @@ final class Move_Controller_Test extends WP_UnitTestCase {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => Roles::VIEWER ) ) );
 
 		$this->assertSame( 403, $this->move( $page_id, 0, 0 )->get_status() );
+	}
+
+	/**
+	 * IDs of the top-level pages, in order.
+	 *
+	 * @return int[]
+	 */
+	private function top_level(): array {
+		return array_column( $this->tree->children( 0 )['pages'], 'id' );
 	}
 
 	/**

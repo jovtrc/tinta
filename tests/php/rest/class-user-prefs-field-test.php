@@ -40,14 +40,35 @@ final class User_Prefs_Field_Test extends WP_UnitTestCase {
 	 * Lists sent are saved, the others kept; values are cleaned.
 	 */
 	public function test_saves_the_lists_sent(): void {
-		$this->update( array( 'pinned' => array( 4, 7 ) ) );
-		$this->update( array( 'recent' => array( 9, 9, 8, 0 ) ) );
+		list( $a, $b, $c, $d ) = array( $this->page(), $this->page(), $this->page(), $this->page() );
+		$this->update( array( 'pinned' => array( $a, $b ) ) );
+		$this->update( array( 'recent' => array( $c, $c, $d, 0 ) ) );
 
 		$prefs = $this->request( 'GET', '/wp/v2/users/me' )->get_data()['tinta_prefs'];
 
-		$this->assertSame( array( 4, 7 ), $prefs['pinned'] );
-		$this->assertSame( array( 9, 8 ), $prefs['recent'] );
+		$this->assertSame( array( $a, $b ), $prefs['pinned'] );
+		$this->assertSame( array( $c, $d ), $prefs['recent'] );
 		$this->assertSame( array(), $prefs['emojis'] );
+	}
+
+	/**
+	 * Saving drops pages that are gone or in the trash.
+	 */
+	public function test_saving_drops_gone_pages(): void {
+		$kept    = $this->page();
+		$trashed = $this->page();
+		wp_trash_post( $trashed );
+
+		$this->update(
+			array(
+				'pinned'   => array( 999999, $kept ),
+				'expanded' => array( $trashed, $kept ),
+			)
+		);
+
+		$prefs = \Tinta\Rest\User_Prefs_Field::read( $this->user_id );
+		$this->assertSame( array( $kept ), $prefs['pinned'] );
+		$this->assertSame( array( $kept ), $prefs['expanded'] );
 	}
 
 	/**
@@ -56,20 +77,21 @@ final class User_Prefs_Field_Test extends WP_UnitTestCase {
 	public function test_saves_fullscreen_mode(): void {
 		$this->assertFalse( \Tinta\Rest\User_Prefs_Field::read( $this->user_id )['fullscreen'] );
 
+		$page_id = $this->page();
 		$this->update( array( 'fullscreen' => true ) );
-		$this->update( array( 'pinned' => array( 4 ) ) );
+		$this->update( array( 'pinned' => array( $page_id ) ) );
 
 		$prefs = $this->request( 'GET', '/wp/v2/users/me' )->get_data()['tinta_prefs'];
 
 		$this->assertTrue( $prefs['fullscreen'] );
-		$this->assertSame( array( 4 ), $prefs['pinned'] );
+		$this->assertSame( array( $page_id ), $prefs['pinned'] );
 	}
 
 	/**
 	 * Nobody reads or changes someone else's preferences.
 	 */
 	public function test_other_users_preferences_stay_private(): void {
-		$this->update( array( 'pinned' => array( 4 ) ) );
+		$this->update( array( 'pinned' => array( $this->page() ) ) );
 		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		wp_set_current_user( $admin );
 
@@ -88,12 +110,24 @@ final class User_Prefs_Field_Test extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Multisite only.' );
 		}
 
-		$this->update( array( 'pinned' => array( 4 ) ) );
+		$this->update( array( 'pinned' => array( $this->page() ) ) );
 		switch_to_blog( self::factory()->blog->create() ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.switch_to_blog_switch_to_blog -- Reads another site's option.
 
 		$this->assertSame( array(), \Tinta\Rest\User_Prefs_Field::read( $this->user_id )['pinned'] );
 
 		restore_current_blog();
+	}
+
+	/**
+	 * Creates a private page.
+	 */
+	private function page(): int {
+		return self::factory()->post->create(
+			array(
+				'post_type'   => 'tinta_doc',
+				'post_status' => 'private',
+			)
+		);
 	}
 
 	/**

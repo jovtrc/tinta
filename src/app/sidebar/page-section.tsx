@@ -50,7 +50,8 @@ interface RowProps {
 }
 
 /**
- * Renders the section, skipping pages that no longer exist.
+ * Renders the section, skipping pages that no longer exist. The first tree
+ * request brings every pinned and recent page.
  *
  * @param props           Props.
  * @param props.title     Section heading.
@@ -67,7 +68,7 @@ export function PageSection( {
 	onReorder,
 }: PageSectionProps ) {
 	const pages = useSelect(
-		( select ) => select( workspaceStore ).getPages() ?? [],
+		( select ) => select( workspaceStore ).getPagesById(),
 		[]
 	);
 	const justDropped = useRef( false );
@@ -76,7 +77,7 @@ export function PageSection( {
 		useSensor( PointerSensor, { activationConstraint: { distance: 6 } } )
 	);
 	const listed = pageIds
-		.map( ( id ) => pages.find( ( page ) => page.id === id ) )
+		.map( ( id ) => pages[ id ] )
 		.filter( ( page ): page is TreePage => !! page );
 	if ( ! listed.length ) {
 		return null;

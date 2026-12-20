@@ -7,6 +7,7 @@
 
 namespace Tinta\Setup;
 
+use Tinta\Docs\Tree;
 use Tinta\Roles\Roles;
 use Tinta\Workspace\Settings;
 
@@ -40,13 +41,15 @@ final class Installer {
 
 	/**
 	 * Adds roles and capabilities, then records the version. A site's first
-	 * install also picks whether workspace mode starts on.
+	 * install also picks whether workspace mode starts on; an update drops the
+	 * whole-tree cache older versions kept.
 	 */
 	public static function install(): void {
 		if ( false === get_option( self::VERSION_OPTION ) ) {
 			Settings::install();
 		}
 
+		delete_transient( Tree::LEGACY_CACHE_KEY );
 		Roles::install();
 		update_option( self::VERSION_OPTION, TINTA_VERSION, true );
 	}

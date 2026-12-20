@@ -7,7 +7,6 @@
 
 namespace Tinta\Setup;
 
-use Tinta\Cache\Cache;
 use Tinta\Docs\Tree;
 use Tinta\Rest\User_Prefs_Field;
 use Tinta\Roles\Roles;
@@ -59,7 +58,7 @@ final class Uninstaller {
 		}
 
 		Roles::uninstall();
-		( new Cache() )->delete( Tree::CACHE_KEY );
+		delete_transient( Tree::LEGACY_CACHE_KEY );
 		delete_option( Tree::GENERATION_OPTION );
 		delete_option( Settings::OPTION );
 		delete_option( Installer::VERSION_OPTION );

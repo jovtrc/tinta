@@ -1,5 +1,6 @@
 /**
- * Confirms moving a page, and its subpages, to the trash.
+ * Confirms moving a page, and its subpages, to the trash. The server counts
+ * the subpages: the browser may not have loaded them.
  */
 import { Button, Modal } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
@@ -10,7 +11,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import { store as noticesStore } from '@wordpress/notices';
 
 import { store as workspaceStore, type TreePage } from '../store';
-import { subtreeOf } from '../tree-utils';
+import { useSubtree } from '../use-subtree';
 
 interface TrashConfirmProps {
 	page: TreePage;
@@ -35,15 +36,23 @@ export function TrashConfirm( {
 	onOpen,
 	onClose,
 }: TrashConfirmProps ) {
-	const pages = useSelect(
-		( select ) => select( workspaceStore ).getPages() ?? [],
-		[]
+	const { isOpenInside, next } = useSelect(
+		( select ) => {
+			const { getTrail, getChildren } = select( workspaceStore );
+
+			return {
+				isOpenInside: getTrail( currentId ).some(
+					( { id } ) => id === page.id
+				),
+				next: getChildren( 0 )?.find( ( { id } ) => id !== page.id ),
+			};
+		},
+		[ currentId, page.id ]
 	);
 	const { trashPage } = useDispatch( workspaceStore );
 	const { createErrorNotice } = useDispatch( noticesStore );
 	const [ isBusy, setBusy ] = useState( false );
-	const subtree = subtreeOf( page.id, pages );
-	const subpages = subtree.length - 1;
+	const subpages = useSubtree( page.id )?.inside ?? page.subpages;
 	const messageId = useInstanceId( TrashConfirm, 'tinta-trash-confirm' );
 	const title = decodeEntities( page.title ) || __( 'Untitled', 'tinta' );
 
@@ -51,10 +60,7 @@ export function TrashConfirm( {
 		setBusy( true );
 		try {
 			await trashPage( page.id );
-			if ( subtree.includes( currentId ) ) {
-				const next = pages.find(
-					( { id, parent } ) => ! parent && ! subtree.includes( id )
-				);
+			if ( isOpenInside ) {
 				onOpen( page.parent || next?.id || 0 );
 			}
 		} catch {

@@ -276,7 +276,7 @@ final class Screen {
 			'/wp/v2/types?context=view',
 			'/wp/v2/types/' . Post_Type::NAME . '?context=edit',
 			'/wp/v2/users/me',
-			'/tinta/v1/tree',
+			self::tree_path( $page ),
 			'/wp/v2/users/me?_fields=tinta_prefs&context=edit',
 		);
 
@@ -286,6 +286,16 @@ final class Screen {
 		}
 
 		return $paths;
+	}
+
+	/**
+	 * The tree request the app makes first: what the sidebar shows, with the opened page's branch.
+	 * The app builds the same path, so the response comes preloaded.
+	 *
+	 * @param WP_Post|null $page Opened page.
+	 */
+	private static function tree_path( ?WP_Post $page ): string {
+		return '/tinta/v1/tree?open=1' . ( $page ? '&pages=' . $page->ID : '' );
 	}
 
 	/**

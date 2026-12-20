@@ -7,7 +7,6 @@
 
 namespace Tinta\Tests\Transfer;
 
-use Tinta\Cache\Cache;
 use Tinta\Docs\Pages;
 use Tinta\Docs\Post_Type;
 use Tinta\Docs\Tree;
@@ -64,7 +63,7 @@ final class Transfer_Test extends WP_UnitTestCase {
 	public function set_up(): void {
 		parent::set_up();
 
-		$this->tree     = new Tree( new Cache() );
+		$this->tree     = new Tree();
 		$this->pages    = new Pages( $this->tree, new Post_Type( $this->tree ) );
 		$this->exporter = new Exporter( $this->tree, new Converter() );
 		$this->importer = new Importer( $this->pages, new Converter() );
@@ -196,7 +195,8 @@ final class Transfer_Test extends WP_UnitTestCase {
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( $code, $result->get_error_code() );
-		$this->assertCount( 1, $this->tree->pages() );
+		$this->assertSame( 1, $this->tree->children( 0 )['total'] );
+		$this->assertSame( array(), $this->tree->children( $parent_id )['pages'] );
 	}
 
 	/**

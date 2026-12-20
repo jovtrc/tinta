@@ -5,9 +5,6 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { createReduxStore, register } from '@wordpress/data';
-import type { DataRegistry } from '@wordpress/data';
-
-import { store as workspaceStore } from './index';
 
 export interface Prefs {
 	pinned: number[];
@@ -43,7 +40,6 @@ interface ThunkArgs {
 	dispatch: ( ( action: Action ) => void ) & typeof actions;
 	select: { getPrefs: () => Prefs };
 	resolveSelect: { getPrefs: () => Promise< Prefs > };
-	registry: DataRegistry;
 }
 
 /**
@@ -133,13 +129,8 @@ const actions = {
 	 */
 	updatePrefs:
 		( changes: Partial< Prefs >, delay = 0 ) =>
-		( { dispatch, select, registry }: ThunkArgs ) => {
-			const pages = registry.select( workspaceStore ).getPages();
-			dispatch(
-				actions.receivePrefs(
-					pages ? withoutGonePages( changes, pages ) : changes
-				)
-			);
+		( { dispatch, select }: ThunkArgs ) => {
+			dispatch( actions.receivePrefs( changes ) );
 			save( select.getPrefs(), delay );
 		},
 
@@ -233,28 +224,6 @@ const actions = {
 			} );
 		},
 };
-
-/**
- * Drops pages that no longer exist from page lists.
- *
- * @param prefs Lists to clean.
- * @param pages Pages in the tree.
- */
-function withoutGonePages(
-	prefs: Partial< Prefs >,
-	pages: { id: number }[]
-): Partial< Prefs > {
-	const ids = new Set( pages.map( ( { id } ) => id ) );
-	const clean = { ...prefs };
-
-	for ( const list of [ 'pinned', 'recent', 'expanded' ] as const ) {
-		clean[ list ] = prefs[ list ]?.filter( ( id ) => ids.has( id ) );
-	}
-
-	return Object.fromEntries(
-		Object.entries( clean ).filter( ( [ , value ] ) => value !== undefined )
-	);
-}
 
 /**
  * Merges received lists into the state.

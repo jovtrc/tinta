@@ -79,19 +79,46 @@ export async function createPage(
  * @param requestUtils REST helpers.
  */
 export async function deleteAllPages( requestUtils: RequestUtils ) {
-	const pages = await requestUtils.rest< PageRecord[] >( {
-		path: '/wp/v2/tinta-docs',
-		params: { status: 'private,trash', per_page: 100, context: 'edit' },
-	} );
+	for (;;) {
+		const pages = await requestUtils.rest< PageRecord[] >( {
+			path: '/wp/v2/tinta-docs',
+			params: { status: 'private,trash', per_page: 100, context: 'edit' },
+		} );
 
-	await Promise.all(
-		pages.map( ( { id } ) =>
-			requestUtils.rest( {
-				method: 'DELETE',
-				path: `/wp/v2/tinta-docs/${ id }`,
-				params: { force: true },
-			} )
-		)
+		if ( ! pages.length ) {
+			return;
+		}
+
+		await Promise.all(
+			pages.map( ( { id } ) =>
+				requestUtils.rest( {
+					method: 'DELETE',
+					path: `/wp/v2/tinta-docs/${ id }`,
+					params: { force: true },
+				} )
+			)
+		);
+	}
+}
+
+/**
+ * Creates many private pages inside a page, in batches, in the order given.
+ *
+ * @param requestUtils REST helpers.
+ * @param titles       Page titles.
+ * @param parent       Parent page ID.
+ */
+export async function createPages(
+	requestUtils: RequestUtils,
+	titles: string[],
+	parent: number
+) {
+	await requestUtils.batchRest(
+		titles.map( ( title, index ) => ( {
+			method: 'POST',
+			path: '/wp/v2/tinta-docs',
+			body: { title, status: 'private', parent, menu_order: index },
+		} ) )
 	);
 }
 

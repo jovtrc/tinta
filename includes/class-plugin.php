@@ -18,7 +18,7 @@ final class Plugin {
 	 * Registers the hooks of every module.
 	 */
 	public static function boot(): void {
-		$tree      = new Docs\Tree( new Cache\Cache() );
+		$tree      = new Docs\Tree();
 		$post_type = new Docs\Post_Type( $tree );
 		$pages     = new Docs\Pages( $tree, $post_type );
 		$mover     = new Docs\Mover( $tree );
@@ -31,7 +31,7 @@ final class Plugin {
 		$post_type->register();
 		( new Docs\Private_Status() )->register();
 		( new Docs\Revisions() )->register();
-		( new Docs\Subtree_Trash() )->register();
+		( new Docs\Subtree_Trash( $tree ) )->register();
 		( new Docs\Last_Editor() )->register();
 		( new Docs\Notes_Access() )->register();
 		( new Docs\Read_Access() )->register();
@@ -40,6 +40,7 @@ final class Plugin {
 		( new Cache\Tree_Pulse( $tree ) )->register();
 		( new Docs\Page_Pulse() )->register();
 		( new Rest\Tree_Controller( $tree ) )->register();
+		( new Rest\Page_Search_Controller( $tree ) )->register();
 		( new Rest\Lock_Controller() )->register();
 		( new Rest\Restore_Controller() )->register();
 		( new Rest\Move_Controller( $mover ) )->register();

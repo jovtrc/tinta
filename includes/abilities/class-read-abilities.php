@@ -96,11 +96,17 @@ final class Read_Abilities {
 			return Page_Data::not_found();
 		}
 
-		$pages = self::pages_inside( $input['inside'], $this->tree->by_parent(), $input['levels'] );
+		$pages  = self::pages_inside( $input['inside'], $this->tree->branch( $input['inside'], $input['levels'] ) );
+		$listed = array_slice( $pages, $input['offset'], $input['limit'] );
+		$counts = $this->tree->subpage_counts( array_column( $listed, 'id' ) );
+
+		foreach ( $listed as &$page ) {
+			$page['subpages'] = $counts[ $page['id'] ] ?? 0;
+		}
 
 		return array(
 			'total'               => count( $pages ),
-			'pages'               => array_slice( $pages, $input['offset'], $input['limit'] ),
+			'pages'               => $listed,
 			'pinned_for_everyone' => array_values( Settings::get()['pinned'] ),
 		);
 	}
@@ -108,24 +114,22 @@ final class Read_Abilities {
 	/**
 	 * Pages inside another, each followed by its own subpages.
 	 *
-	 * @param int                                                                                    $parent_id Page ID, or 0 for the top level.
-	 * @param array<int, list<array{id: int, parent: int, order: int, title: string, icon: string}>> $by_parent Pages by the page they're in.
-	 * @param int                                                                                    $levels    Levels to go down.
-	 * @return list<array<string, mixed>>
+	 * @param int                                                                        $parent_id Page ID, or 0 for the top level.
+	 * @param array<int, list<array{id: int, parent: int, title: string, icon: string}>> $by_parent Pages by the page they're in.
+	 * @return list<array{id: int, title: string, icon: string, parent: int, position: int}>
 	 */
-	private static function pages_inside( int $parent_id, array $by_parent, int $levels ): array {
+	private static function pages_inside( int $parent_id, array $by_parent ): array {
 		$inside = array();
 
-		foreach ( $levels > 0 ? $by_parent[ $parent_id ] ?? array() : array() as $position => $page ) {
+		foreach ( $by_parent[ $parent_id ] ?? array() as $position => $page ) {
 			$inside[] = array(
 				'id'       => $page['id'],
 				'title'    => Page_Data::text( $page['title'] ),
 				'icon'     => $page['icon'],
 				'parent'   => $parent_id,
 				'position' => $position,
-				'subpages' => count( $by_parent[ $page['id'] ] ?? array() ),
 			);
-			array_push( $inside, ...self::pages_inside( $page['id'], $by_parent, $levels - 1 ) );
+			array_push( $inside, ...self::pages_inside( $page['id'], $by_parent ) );
 		}
 
 		return $inside;
