@@ -5,10 +5,10 @@
 import { useSelect } from '@wordpress/data';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
-import { Icon, page as pageIcon } from '@wordpress/icons';
 import type { MouseEvent } from 'react';
 
 import { pageUrl } from '../app/config';
+import { PageIcon } from '../app/page-icon';
 import { store as workspaceStore, type TreePage } from '../app/store';
 import { navigateTo } from '../app/use-page-route';
 
@@ -74,7 +74,7 @@ function Crumb( { page }: { page: TreePage } ) {
 	return (
 		<>
 			<span className="tinta-breadcrumbs__icon" aria-hidden="true">
-				{ page.icon || <Icon icon={ pageIcon } size={ 16 } /> }
+				<PageIcon page={ page } size={ 16 } />
 			</span>
 			<span className="tinta-breadcrumbs__title">
 				{ decodeEntities( page.title ) || __( 'Untitled', 'tinta' ) }

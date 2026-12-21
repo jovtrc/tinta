@@ -107,7 +107,7 @@ final class Values {
 
 		$page_id   = (int) ( $prepared_post->ID ?? 0 );
 		$parent_id = isset( $prepared_post->post_parent ) ? (int) $prepared_post->post_parent : self::parent_of( $page_id );
-		$values    = self::check( $parent_id, (array) $meta[ self::META ] );
+		$values    = self::check( $parent_id, self::changed( (array) $meta[ self::META ], $page_id ) );
 
 		if ( is_wp_error( $values ) ) {
 			return $values;
@@ -117,6 +117,25 @@ final class Values {
 		$request->set_param( 'meta', $meta );
 
 		return $prepared_post;
+	}
+
+	/**
+	 * The values sent that differ from the ones the page shows, so a page
+	 * read and sent back whole saves even when a value no longer fits (a
+	 * person who left, say).
+	 *
+	 * @param array<string, mixed> $sent    Values sent, by property id.
+	 * @param int                  $page_id Page ID; 0 for a new page.
+	 * @return array<string, mixed>
+	 */
+	private static function changed( array $sent, int $page_id ): array {
+		$shown = $page_id ? self::read( $page_id ) : array();
+
+		return array_filter(
+			$sent,
+			static fn( $value, $id ): bool => ! array_key_exists( $id, $shown ) || $shown[ $id ] != $value, // phpcs:ignore Universal.Operators.StrictComparisons.LooseNotEqual -- JSON may turn whole numbers into floats.
+			ARRAY_FILTER_USE_BOTH
+		);
 	}
 
 	/**
@@ -270,12 +289,12 @@ final class Values {
 	private static function person( array $property, mixed $value, bool $strict ): int|WP_Error {
 		$user_id = is_int( $value ) && $value > 0 ? $value : 0;
 
-		if ( $user_id && ( ! $strict || user_can( $user_id, 'tinta_access' ) ) ) {
+		if ( $user_id && ( ! $strict || user_can( $user_id, 'edit_tinta_docs' ) ) ) {
 			return $user_id;
 		}
 
 		/* translators: 1: value sent, 2: property name. */
-		return self::error( 'tinta_invalid_value', sprintf( __( '%2$s takes the IDs of people in the workspace, and %1$s isn’t one.', 'tinta' ), self::shown( $value ), $property['name'] ) );
+		return self::error( 'tinta_invalid_value', sprintf( __( '%2$s takes the IDs of people who can edit pages, and %1$s isn’t one.', 'tinta' ), self::shown( $value ), $property['name'] ) );
 	}
 
 	/**

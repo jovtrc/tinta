@@ -17,9 +17,10 @@ use WP_REST_Server;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * `GET tinta/v1/people`: who can edit pages, for @mentions in notes. Core's
- * user list only shows people without `list_users` the authors of published
- * posts, and every page is private.
+ * `GET tinta/v1/people`: who can edit pages, for @mentions in notes and
+ * people properties, which everyone in the workspace reads. Core's user list
+ * only shows people without `list_users` the authors of published posts, and
+ * every page is private.
  *
  * `POST tinta/v1/people`: invites someone as a Member or Viewer, the way
  * core's Users → Add New does, which core's REST route can't (it sends no
@@ -89,13 +90,14 @@ final class People_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * Only people who can edit pages (and so read notes) see the list.
+	 * Everyone in the workspace sees the list: people properties show these
+	 * names on pages, as "Edited by" shows who edited them.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return true|WP_Error
 	 */
 	public function get_items_permissions_check( $request ) {
-		if ( current_user_can( 'edit_tinta_docs' ) ) {
+		if ( current_user_can( 'tinta_access' ) ) {
 			return true;
 		}
 

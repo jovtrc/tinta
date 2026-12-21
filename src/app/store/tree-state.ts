@@ -10,6 +10,7 @@ export interface TreePage {
 	title: string;
 	icon: string;
 	subpages: number;
+	database: boolean;
 }
 
 export interface Level {

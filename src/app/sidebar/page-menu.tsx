@@ -1,8 +1,9 @@
 /**
  * A page's menu: Pin and Export (everyone), Pin for everyone (administrators),
- * Rename, Move to…, Import here… and Move to trash (editors), and Move up or
- * down in the list it opened from. Opens from the "⋯" button on sidebar rows
- * and in the page header, or with a right click on a page in the sidebar.
+ * Rename, Move to…, Import here…, Turn into database (or page) and Move to
+ * trash (editors), and Move up or down in the list it opened from. Opens from
+ * the "⋯" button on sidebar rows and in the page header, or with a right
+ * click on a page in the sidebar.
  */
 import {
 	DropdownMenu,
@@ -19,14 +20,16 @@ import {
 	people,
 	moreHorizontal,
 	moveTo,
+	page as pageIcon,
 	pencil,
 	starEmpty,
 	starFilled,
+	table,
 	trash,
 	upload,
 } from '@wordpress/icons';
 
-import { config } from '../config';
+import { config, MAX_DEPTH } from '../config';
 import { store as workspaceStore } from '../store';
 import { store as prefsStore } from '../store/prefs';
 import { store as uiStore, type DialogName } from '../store/ui';
@@ -164,8 +167,19 @@ function PageMenuItems( {
 			select( workspaceStore ).getPinnedForEveryone().includes( pageId ),
 		[ pageId ]
 	);
+	const { isDatabase, level } = useSelect(
+		( select ) => {
+			const { getPage, getTrail } = select( workspaceStore );
+
+			return {
+				isDatabase: !! getPage( pageId )?.database,
+				level: getTrail( pageId ).length,
+			};
+		},
+		[ pageId ]
+	);
 	const { togglePin } = useDispatch( prefsStore );
-	const { togglePinForEveryone } = useDispatch( workspaceStore );
+	const { togglePinForEveryone, setDatabase } = useDispatch( workspaceStore );
 	const { createErrorNotice } = useDispatch( noticesStore );
 	const { openDialog } = useDispatch( uiStore );
 	const exportPage = useExportPage();
@@ -239,6 +253,31 @@ function PageMenuItems( {
 						'import',
 						__( 'Import here…', 'tinta' ),
 						upload
+					) }
+					{ isDatabase &&
+						dialogItem(
+							'turn-into-page',
+							__( 'Turn into page', 'tinta' ),
+							pageIcon
+						) }
+					{ ! isDatabase && level < MAX_DEPTH && (
+						<MenuItem
+							icon={ table }
+							onClick={ () => {
+								onClose();
+								setDatabase( pageId, true ).catch( () =>
+									createErrorNotice(
+										__(
+											'The page could not be turned into a database.',
+											'tinta'
+										),
+										{ type: 'snackbar' }
+									)
+								);
+							} }
+						>
+							{ __( 'Turn into database', 'tinta' ) }
+						</MenuItem>
 					) }
 				</>
 			) }

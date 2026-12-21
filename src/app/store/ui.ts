@@ -12,10 +12,12 @@ export type DialogName =
 	| 'move'
 	| 'move-to-trash'
 	| 'profile'
+	| 'properties'
 	| 'rename'
 	| 'settings'
 	| 'setup'
-	| 'trash';
+	| 'trash'
+	| 'turn-into-page';
 
 export interface Dialog {
 	name: DialogName;

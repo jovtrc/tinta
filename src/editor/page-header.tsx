@@ -1,7 +1,7 @@
 /**
  * The page header in the canvas: the icon (click to change) above the title,
- * then who edited the page last, and when. A page just created opens with
- * focus in its title.
+ * then who edited the page last, and when, and a row's properties. A page
+ * just created opens with focus in its title.
  */
 import { Dropdown } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
@@ -11,6 +11,7 @@ import { useEffect, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { store as prefsStore } from '../app/store/prefs';
+import { EditorRowFields } from '../databases/row-fields';
 import { store as uiStore } from '../app/store/ui';
 import { EmojiPicker } from './emoji-picker';
 
@@ -77,6 +78,7 @@ export function PageHeader() {
 			/>
 			<PostTitle ref={ focusRefs.title } />
 			<EditedBy />
+			<EditorRowFields />
 		</div>
 	);
 }

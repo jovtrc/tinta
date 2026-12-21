@@ -11,6 +11,7 @@ import { createReduxStore, createSelector, register } from '@wordpress/data';
 import type { DataRegistry } from '@wordpress/data';
 import { addQueryArgs } from '@wordpress/url';
 
+import { DATABASE_META } from '../../databases/schema';
 import { config, POST_TYPE } from '../config';
 import {
 	addPage,
@@ -28,7 +29,9 @@ import {
 
 export type { Level, TreePage } from './tree-state';
 
-export type PageChanges = Partial< Pick< TreePage, 'title' | 'icon' > >;
+export type PageChanges = Partial<
+	Pick< TreePage, 'title' | 'icon' | 'database' >
+>;
 
 /**
  * Most levels one request asks for, as the route allows.
@@ -221,6 +224,7 @@ const actions = {
 					title: '',
 					icon: '',
 					subpages: 0,
+					database: false,
 				},
 			} );
 
@@ -320,6 +324,72 @@ const actions = {
 				);
 				throw error;
 			}
+		},
+
+	/**
+	 * Changes a page in the tree at once, then saves fields of its record;
+	 * reloads it if that fails.
+	 *
+	 * @param id      Page ID.
+	 * @param changes Changes the tree shows.
+	 * @param record  Fields to save.
+	 */
+	savePage:
+		(
+			id: number,
+			changes: PageChanges,
+			record: Record< string, unknown >
+		) =>
+		async ( { dispatch, select, registry }: ThunkArgs ) => {
+			dispatch( { type: 'UPDATE_PAGE', id, changes } );
+			try {
+				await registry
+					.dispatch( coreStore )
+					.saveEntityRecord(
+						'postType',
+						POST_TYPE,
+						{ id, ...record },
+						{ throwOnError: true }
+					);
+			} catch ( error ) {
+				dispatch.reloadLevels(
+					[ select.getPage( id )?.parent ?? 0 ],
+					[ id ]
+				);
+				throw error;
+			}
+		},
+
+	/**
+	 * Turns a page into a database with no properties yet, or a database back
+	 * into a page; the tree follows once the server agrees, so the open page
+	 * never shows the page as what it isn't yet.
+	 *
+	 * @param id         Page ID.
+	 * @param isDatabase Whether it becomes a database.
+	 */
+	setDatabase:
+		( id: number, isDatabase: boolean ) =>
+		async ( { dispatch, registry }: ThunkArgs ) => {
+			await registry.dispatch( coreStore ).saveEntityRecord(
+				'postType',
+				POST_TYPE,
+				{
+					id,
+					meta: {
+						[ DATABASE_META ]: isDatabase
+							? { properties: [] }
+							: null,
+					},
+				},
+				{ throwOnError: true }
+			);
+
+			dispatch( {
+				type: 'UPDATE_PAGE',
+				id,
+				changes: { database: isDatabase },
+			} );
 		},
 
 	/**

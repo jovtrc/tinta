@@ -3,6 +3,7 @@
  * user, the open page's ancestors included), hover actions (the page menu and
  * add a subpage), the page menu on right click, and drag and drop to move
  * pages. Each level loads when it's first shown, a hundred pages at a time.
+ * A database doesn't open here: its page lists its pages.
  */
 import {
 	DndContext,
@@ -22,15 +23,11 @@ import {
 } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import {
-	chevronDown,
-	chevronRight,
-	Icon,
-	page as pageIcon,
-} from '@wordpress/icons';
+import { chevronDown, chevronRight } from '@wordpress/icons';
 import type { MouseEvent, MutableRefObject } from 'react';
 
 import { config, pageUrl } from '../config';
+import { PageIcon } from '../page-icon';
 import { store as workspaceStore, type TreePage } from '../store';
 import { store as prefsStore } from '../store/prefs';
 import { store as uiStore } from '../store/ui';
@@ -73,6 +70,7 @@ export function PageTree( { currentId, onOpen }: PageTreeProps ) {
 				isLoaded: !! getChildren( 0 ),
 				ancestors: getTrail( currentId )
 					.slice( 0, -1 )
+					.filter( ( { database } ) => ! database )
 					.map( ( { id } ) => id )
 					.join( ',' ),
 			};
@@ -107,7 +105,9 @@ export function PageTree( { currentId, onOpen }: PageTreeProps ) {
 		setExpanded( [ pageId ], ! expanded.has( pageId ) );
 
 	const onAddSubpage = ( parent: TreePage ) => {
-		expand( parent.id );
+		if ( ! parent.database ) {
+			expand( parent.id );
+		}
 		createPage( parent.id );
 	};
 
@@ -243,7 +243,7 @@ function TreeItem( { page, depth }: { page: TreePage; depth: number } ) {
 		( select ) => select( uiStore ).getContextMenu()?.pageId === page.id,
 		[ page.id ]
 	);
-	const hasChildren = page.subpages > 0;
+	const hasChildren = page.subpages > 0 && ! page.database;
 	const isExpanded = expanded.has( page.id );
 	const title = decodeEntities( page.title ) || __( 'Untitled', 'tinta' );
 
@@ -311,7 +311,7 @@ function TreeItem( { page, depth }: { page: TreePage; depth: number } ) {
 					onClick={ open }
 				>
 					<span className="tinta-tree__icon" aria-hidden="true">
-						{ page.icon || <Icon icon={ pageIcon } size={ 18 } /> }
+						<PageIcon page={ page } />
 					</span>
 					<span className="tinta-tree__title">{ title }</span>
 				</a>

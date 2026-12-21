@@ -9,6 +9,7 @@ namespace Tinta\Databases;
 
 use Tinta\Docs\Post_Type;
 use WP_Error;
+use WP_REST_Request;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,10 +18,12 @@ defined( 'ABSPATH' ) || exit;
  * `_tinta_database` meta. Each property has a stable `id` (used in the API
  * and in `_tinta_values`), a small integer `key` (used in the index), a name
  * and a type; status and select properties also have options, each with a
- * stable integer `id`. Core's REST routes return the meta read-only:
- * changing it goes through `save()`, which keeps ids and keys stable and
- * never gives a removed property's id to a new one, since rows keep their
- * values.
+ * stable integer `id`. Core's REST routes read and write the meta: a write
+ * sends the properties, and the definition is built from them as `save()`
+ * builds it, keeping ids and keys stable and never giving a removed
+ * property's id to a new one, since rows keep their values. Null turns the
+ * database back into a page. A page at the deepest level can't become a
+ * database: its rows would have nowhere to go.
  *
  * @phpstan-type Option array{id: int, name: string, color: string, group?: string}
  * @phpstan-type Property array{id: string, key: int, name: string, type: string, options?: list<Option>}
@@ -54,11 +57,11 @@ final class Schema {
 	 */
 	public function register(): void {
 		add_action( 'init', array( $this, 'register_meta' ) );
+		add_filter( 'rest_pre_insert_' . Post_Type::NAME, array( $this, 'check_request' ), 20, 2 );
 	}
 
 	/**
-	 * Registers the meta, readable through core's REST routes and written
-	 * only through `save()`.
+	 * Registers the meta in core's REST routes, for people who can edit the page.
 	 */
 	public function register_meta(): void {
 		register_post_meta(
@@ -73,9 +76,48 @@ final class Schema {
 						'additionalProperties' => true,
 					),
 				),
-				'auth_callback' => '__return_false',
+				'auth_callback' => static fn( $allowed, $meta_key, $post_id ) => current_user_can( 'edit_post', $post_id ),
 			)
 		);
+	}
+
+	/**
+	 * Builds the definition a REST write sends properties for. The definition
+	 * sent back as it reads changes nothing, nor does an empty one: an editor
+	 * opened before the page became a database sends what it read then.
+	 *
+	 * @param \stdClass|WP_Error $prepared_post Page about to be saved through REST.
+	 * @param WP_REST_Request    $request       Request.
+	 * @return \stdClass|WP_Error
+	 */
+	public function check_request( $prepared_post, $request ) {
+		$meta = $request['meta'];
+
+		if ( is_wp_error( $prepared_post ) || ! is_array( $meta ) || ! isset( $meta[ self::META ] ) ) {
+			return $prepared_post;
+		}
+
+		$current = self::get( (int) ( $prepared_post->ID ?? 0 ) ) ?? array();
+		$sent    = (array) $meta[ self::META ];
+
+		if ( ! isset( $sent['properties'] ) || self::same( $sent, $current ) ) {
+			unset( $meta[ self::META ] );
+			$request->set_param( 'meta', $meta );
+
+			return $prepared_post;
+		}
+
+		$schema = $current ? null : self::room_error( $prepared_post );
+		$schema = $schema ?? self::build( $current ? $current : self::blank(), (array) $sent['properties'] );
+
+		if ( is_wp_error( $schema ) ) {
+			return $schema;
+		}
+
+		$meta[ self::META ] = $schema;
+		$request->set_param( 'meta', $meta );
+
+		return $prepared_post;
 	}
 
 	/**
@@ -127,6 +169,39 @@ final class Schema {
 		}
 
 		return $schema;
+	}
+
+	/**
+	 * Whether a definition sent is the one stored. JSON may turn whole numbers
+	 * into floats, so values compare loosely.
+	 *
+	 * @param array<mixed> $sent   Definition sent.
+	 * @param array<mixed> $stored Definition stored, or empty.
+	 */
+	private static function same( array $sent, array $stored ): bool {
+		return $sent == $stored; // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- See above.
+	}
+
+	/**
+	 * Why a page can't become a database: it sits at the deepest level, where
+	 * it can't hold pages.
+	 *
+	 * @param \stdClass $prepared_post Page about to be saved.
+	 */
+	private static function room_error( \stdClass $prepared_post ): ?WP_Error {
+		$page_id   = (int) ( $prepared_post->ID ?? 0 );
+		$parent_id = isset( $prepared_post->post_parent ) ? (int) $prepared_post->post_parent : (int) ( $page_id ? wp_get_post_parent_id( $page_id ) : 0 );
+
+		if ( ( $parent_id ? Post_Type::level( $parent_id ) + 1 : 1 ) < Post_Type::MAX_DEPTH ) {
+			return null;
+		}
+
+		return new WP_Error(
+			'tinta_too_deep',
+			/* translators: %d: deepest level a database can be at. */
+			sprintf( __( 'A database needs room for its pages, so it can be at most %d levels deep.', 'tinta' ), Post_Type::MAX_DEPTH - 1 ),
+			array( 'status' => 400 )
+		);
 	}
 
 	/**

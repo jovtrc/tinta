@@ -7,6 +7,7 @@
 
 namespace Tinta\Tests\Docs;
 
+use Tinta\Databases\Schema;
 use Tinta\Docs\Tree;
 use Tinta\Workspace\Settings;
 use WP_UnitTestCase;
@@ -184,6 +185,34 @@ final class Tree_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A database shows as one, with its rows counted; becoming a database or
+	 * a page again bumps the generation, changing its properties doesn't.
+	 */
+	public function test_marks_databases(): void {
+		$tasks = $this->create_page( 'Tasks' );
+		$this->create_page( 'Fix the login', array( 'post_parent' => $tasks ) );
+
+		$this->assert_generation_bumps( fn() => Schema::save( $tasks, array() ) );
+		$this->assertSame( array( $this->entry( $tasks, 0, 'Tasks', '', 1, true ) ), $this->tree->children( 0 )['pages'] );
+		$this->assertSame( array( $tasks => $this->entry( $tasks, 0, 'Tasks', '', 1, true ) ), $this->tree->get( array( $tasks ) ) );
+
+		$generation = $this->tree->generation();
+		Schema::save(
+			$tasks,
+			array(
+				array(
+					'name' => 'Due',
+					'type' => 'date',
+				),
+			)
+		);
+		$this->assertSame( $generation, $this->tree->generation() );
+
+		$this->assert_generation_bumps( fn() => delete_post_meta( $tasks, Schema::META ) );
+		$this->assertFalse( $this->tree->children( 0 )['pages'][0]['database'] );
+	}
+
+	/**
 	 * Saving only the content leaves the tree alone.
 	 */
 	public function test_content_saves_keep_the_generation(): void {
@@ -252,15 +281,17 @@ final class Tree_Test extends WP_UnitTestCase {
 	 * @param string $title     Title.
 	 * @param string $icon      Emoji.
 	 * @param int    $subpages  Pages right inside it.
-	 * @return array{id: int, parent: int, title: string, icon: string, subpages: int}
+	 * @param bool   $database  Whether it's a database.
+	 * @return array{id: int, parent: int, title: string, icon: string, subpages: int, database: bool}
 	 */
-	private function entry( int $id, int $parent_id, string $title, string $icon, int $subpages ): array {
+	private function entry( int $id, int $parent_id, string $title, string $icon, int $subpages, bool $database = false ): array {
 		return array(
 			'id'       => $id,
 			'parent'   => $parent_id,
 			'title'    => $title,
 			'icon'     => $icon,
 			'subpages' => $subpages,
+			'database' => $database,
 		);
 	}
 }

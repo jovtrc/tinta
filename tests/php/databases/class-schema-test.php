@@ -8,6 +8,8 @@
 namespace Tinta\Tests\Databases;
 
 use Tinta\Databases\Schema;
+use Tinta\Docs\Post_Type;
+use Tinta\Roles\Roles;
 use WP_Error;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -305,29 +307,159 @@ final class Schema_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Core's REST routes show the properties but don't change them.
+	 * Core's REST routes turn a page into a database, change its properties
+	 * keeping ids, take the definition sent back as it was read, and turn
+	 * the database back into a page with null.
 	 */
-	public function test_is_read_only_through_rest(): void {
+	public function test_writes_through_rest(): void {
 		$page_id = $this->create_page();
-		$schema  = $this->save(
+		$created = $this->rest(
 			$page_id,
 			array(
-				array(
-					'name' => 'Due',
-					'type' => 'date',
+				'properties' => array(
+					array(
+						'name' => 'Status',
+						'type' => 'status',
+					),
 				),
-			)
+			) 
 		);
 
-		$read = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/wp/v2/tinta-docs/' . $page_id ) );
-		$this->assertSame( 'due', $read->get_data()['meta'][ Schema::META ]['properties'][0]['id'] );
+		$this->assertSame( 200, $created->get_status(), (string) wp_json_encode( $created->get_data() ) );
+		$schema = Schema::get( $page_id );
+		$this->assertSame( 'status', $schema['properties'][0]['id'] ?? null );
+		$this->assertCount( 3, $schema['properties'][0]['options'] ?? array() );
+		$this->assertEquals( $schema, $this->as_json( $created->get_data()['meta'][ Schema::META ] ) );
 
-		$request = new WP_REST_Request( 'POST', '/wp/v2/tinta-docs/' . $page_id );
-		$request->set_body_params( array( 'meta' => array( Schema::META => array( 'properties' => array() ) ) ) );
-		$write = rest_get_server()->dispatch( $request );
+		$read       = $this->as_json( $created->get_data()['meta'][ Schema::META ] );
+		$properties = $read['properties'];
+		array_unshift(
+			$properties,
+			array(
+				'name' => 'Due',
+				'type' => 'date',
+			)
+		);
+		$this->rest( $page_id, array( 'properties' => $properties ) + $read );
+		$this->assertSame( array( 'due', 'status' ), array_column( Schema::get( $page_id )['properties'] ?? array(), 'id' ) );
+		$this->assertSame( array( 2, 1 ), array_column( Schema::get( $page_id )['properties'] ?? array(), 'key' ) );
 
-		$this->assertSame( 'rest_cannot_update', $write->get_data()['code'] );
+		$again = $this->as_json( $this->rest( $page_id, $read )->get_data()['meta'][ Schema::META ] );
+		$this->assertSame( array( 'status' ), array_column( $again['properties'], 'id' ) );
+		$this->assertSame( array( 'due' ), $again['retired'] );
+
+		$same = Schema::get( $page_id );
+		$this->assertSame( 200, $this->rest( $page_id, $this->as_json( $same ) )->get_status() );
+		$this->assertSame( $same, Schema::get( $page_id ) );
+
+		$this->assertSame( 200, $this->rest( $page_id, null )->get_status() );
+		$this->assertFalse( Schema::is_database( $page_id ) );
+	}
+
+	/**
+	 * A page that isn't a database stays one when the empty value it shows
+	 * is sent back.
+	 */
+	public function test_keeps_pages_pages(): void {
+		$page_id = $this->create_page();
+
+		$this->assertSame( 200, $this->rest( $page_id, array() )->get_status() );
+		$this->assertFalse( metadata_exists( 'post', $page_id, Schema::META ) );
+	}
+
+	/**
+	 * An editor opened before the page became a database sends back the empty
+	 * value it read, and the properties added since stay.
+	 */
+	public function test_keeps_properties_from_an_empty_value(): void {
+		$page_id = $this->create_page();
+		$this->rest(
+			$page_id,
+			array(
+				'properties' => array(
+					array(
+						'name' => 'Status',
+						'type' => 'status',
+					),
+				),
+			) 
+		);
+		$schema = Schema::get( $page_id );
+
+		$this->assertSame( 200, $this->rest( $page_id, array() )->get_status() );
+		$this->assertNotNull( $schema );
 		$this->assertSame( $schema, Schema::get( $page_id ) );
+	}
+
+	/**
+	 * Viewers can't change properties.
+	 */
+	public function test_viewers_cannot_change_properties(): void {
+		$page_id = $this->create_page();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => Roles::VIEWER ) ) );
+
+		$write = $this->rest( $page_id, array( 'properties' => array() ) );
+
+		$this->assertSame( 403, $write->get_status() );
+		$this->assertFalse( Schema::is_database( $page_id ) );
+	}
+
+	/**
+	 * A database leaves a level for its pages, so a page at the deepest level
+	 * can't become one, whether it exists or is being created.
+	 */
+	public function test_needs_room_for_its_pages(): void {
+		$parent_id = 0;
+		$levels    = array();
+
+		for ( $level = 1; $level <= Post_Type::MAX_DEPTH; $level++ ) {
+			$parent_id = $this->create_page( $parent_id );
+			$levels[]  = $parent_id;
+		}
+
+		$deepest = $this->rest( $levels[4], array( 'properties' => array() ) );
+		$this->assertSame( 'tinta_too_deep', $deepest->get_data()['code'] );
+		$this->assertFalse( Schema::is_database( $levels[4] ) );
+
+		$this->assertSame( 200, $this->rest( $levels[3], array( 'properties' => array() ) )->get_status() );
+		$this->assertTrue( Schema::is_database( $levels[3] ) );
+
+		$request = new WP_REST_Request( 'POST', '/wp/v2/tinta-docs' );
+		$request->set_body_params(
+			array(
+				'status' => 'private',
+				'parent' => $levels[2],
+				'meta'   => array( Schema::META => array( 'properties' => array() ) ),
+			)
+		);
+		$this->assertSame( 201, rest_get_server()->dispatch( $request )->get_status() );
+
+		$request->set_param( 'parent', $levels[3] );
+		$this->assertSame( 'tinta_too_deep', rest_get_server()->dispatch( $request )->get_data()['code'] );
+	}
+
+	/**
+	 * Writes a page's properties through core's REST route.
+	 *
+	 * @param int                       $page_id Page ID.
+	 * @param array<string, mixed>|null $schema  Definition or properties sent.
+	 */
+	private function rest( int $page_id, ?array $schema ): \WP_REST_Response {
+		$request = new WP_REST_Request( 'POST', '/wp/v2/tinta-docs/' . $page_id );
+		$request->set_header( 'Content-Type', 'application/json' );
+		$request->set_body( (string) wp_json_encode( array( 'meta' => array( Schema::META => $schema ) ) ) );
+
+		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * A value as it arrives in JSON.
+	 *
+	 * @param mixed $value Value.
+	 * @return array<string, mixed>
+	 */
+	private function as_json( mixed $value ): array {
+		return (array) json_decode( (string) wp_json_encode( $value ), true );
 	}
 
 	/**
@@ -346,12 +478,15 @@ final class Schema_Test extends WP_UnitTestCase {
 
 	/**
 	 * Creates a page.
+	 *
+	 * @param int $parent_id Parent page.
 	 */
-	private function create_page(): int {
+	private function create_page( int $parent_id = 0 ): int {
 		return self::factory()->post->create(
 			array(
 				'post_type'   => 'tinta_doc',
 				'post_status' => 'private',
+				'post_parent' => $parent_id,
 			)
 		);
 	}

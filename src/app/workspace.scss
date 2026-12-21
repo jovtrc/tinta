@@ -1334,3 +1334,265 @@ body.tinta-fullscreen.tinta-workspace-screen {
 	padding: 48px 24px;
 	color: #757575;
 }
+
+// Databases: a row's properties (the editor's canvas has its own copy of
+// these rules), the database page, and the properties dialog.
+
+.tinta-properties {
+	display: grid;
+	grid-template-columns: minmax(96px, 160px) 1fr;
+	gap: 2px 12px;
+	margin: 0 0 32px;
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.tinta-properties__row {
+	display: contents;
+}
+
+.tinta-properties__name {
+	padding: 6px 0;
+	color: #757575;
+}
+
+.tinta-properties__value {
+	min-width: 0;
+	margin: 0;
+	padding: 6px;
+
+	&:has(> input, > textarea, > .components-dropdown) {
+		padding: 0;
+	}
+}
+
+// Two classes, to win over the admin's own input styles.
+.tinta-properties .tinta-properties__toggle,
+.tinta-properties .tinta-properties__input {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 32px;
+	margin: 0;
+	padding: 6px;
+	font: inherit;
+	color: inherit;
+	text-align: start;
+	background: none;
+	border: 0;
+	border-radius: 4px;
+	box-shadow: none;
+
+	&:hover {
+		background: rgba(0, 0, 0, 0.05);
+	}
+}
+
+.tinta-properties .tinta-properties__toggle {
+	cursor: pointer;
+}
+
+.tinta-properties .tinta-properties__input {
+	display: block;
+	resize: none;
+	field-sizing: content;
+
+	&:focus {
+		outline: 0;
+		box-shadow: inset 0 0 0 1px var(--wp-admin-theme-color, #3858e9);
+	}
+
+	&::placeholder {
+		color: #949494;
+	}
+}
+
+.tinta-properties .tinta-properties__checkbox {
+	margin: 8px 6px;
+}
+
+.tinta-properties__list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 8px;
+}
+
+.tinta-properties__empty {
+	color: #949494;
+}
+
+.tinta-properties__text {
+	white-space: pre-wrap;
+}
+
+.tinta-option {
+	display: inline-block;
+	max-width: 100%;
+	padding: 0 6px;
+	overflow: hidden;
+	font-size: 13px;
+	border-radius: 4px;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.tinta-person {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.tinta-person__avatar {
+	border-radius: 50%;
+}
+
+.tinta-date-value {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 8px;
+}
+
+.tinta-database__icon.components-button,
+.tinta-database__add-icon.components-button {
+	height: auto;
+	margin-inline-start: -6px;
+	padding: 4px 6px;
+}
+
+.tinta-database__icon.components-button {
+	font-size: 64px;
+	line-height: 1.1;
+}
+
+.tinta-database__add-icon.components-button {
+	font-size: 14px;
+	font-weight: 400;
+	color: #757575;
+}
+
+.tinta-database__properties {
+	margin: 0 0 24px;
+	font-size: 14px;
+	color: #757575;
+}
+
+.tinta-database__toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	padding-bottom: 8px;
+	border-bottom: 1px solid #e0e0e0;
+}
+
+.tinta-database__heading {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+.tinta-database__rows {
+	margin: 0 0 16px;
+	padding: 0;
+	list-style: none;
+}
+
+.tinta-database__row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 4px;
+	color: inherit;
+	text-decoration: none;
+	border-bottom: 1px solid #f0f0f0;
+
+	&:hover {
+		background: rgba(0, 0, 0, 0.03);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--wp-admin-theme-color, #3858e9);
+		outline-offset: -2px;
+	}
+}
+
+.tinta-database__row-icon {
+	display: flex;
+	flex: none;
+	justify-content: center;
+	width: 20px;
+
+	svg {
+		fill: currentcolor;
+	}
+}
+
+.tinta-database__empty {
+	color: #757575;
+}
+
+.tinta-properties-editor .components-notice {
+	margin: 0 0 16px;
+}
+
+.tinta-properties-editor__list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	margin: 0 0 16px;
+	padding: 0;
+	list-style: none;
+}
+
+.tinta-properties-editor__property {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding-bottom: 12px;
+	border-bottom: 1px solid #f0f0f0;
+}
+
+.tinta-properties-editor__fields {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.tinta-properties-editor__row {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+
+	> :first-child {
+		flex: 1;
+		min-width: 0;
+	}
+}
+
+.tinta-properties-editor__options {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	padding-inline-start: 16px;
+
+	> .tinta-properties-editor__row {
+		align-self: stretch;
+	}
+}
+
+.tinta-properties-editor__actions {
+	display: flex;
+	flex: none;
+	align-items: center;
+	height: 40px;
+}
+
+.tinta-properties-editor__empty,
+.tinta-properties-editor__hint {
+	margin: 0;
+	color: #757575;
+}

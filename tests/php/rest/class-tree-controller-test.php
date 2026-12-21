@@ -7,6 +7,7 @@
 
 namespace Tinta\Tests\Rest;
 
+use Tinta\Databases\Schema;
 use Tinta\Rest\User_Prefs_Field;
 use Tinta\Roles\Roles;
 use WP_REST_Request;
@@ -126,6 +127,24 @@ final class Tree_Controller_Test extends WP_UnitTestCase {
 			array( $this->handbook, $roadmap, $archive, $people, $q1, $holidays, $pinned, $old ),
 			array_column( $data['pages'], 'id' )
 		);
+	}
+
+	/**
+	 * A database's rows stay out of what the sidebar shows first, even when
+	 * the database was expanded before it became one.
+	 */
+	public function test_leaves_database_rows_closed(): void {
+		$user_id = self::factory()->user->create( array( 'role' => Roles::MEMBER ) );
+		wp_set_current_user( $user_id );
+		$tasks = $this->create_page( 'Tasks' );
+		$this->create_page( 'Fix the login', $tasks );
+		update_user_option( $user_id, User_Prefs_Field::NAME, array( 'expanded' => array( $tasks ) ) );
+		Schema::save( $tasks, array() );
+
+		$data = $this->get( array( 'open' => true ) )->get_data();
+
+		$this->assertSame( array( 0 ), array_column( $data['levels'], 'parent' ) );
+		$this->assertTrue( array_column( $data['pages'], 'database', 'id' )[ $tasks ] );
 	}
 
 	/**

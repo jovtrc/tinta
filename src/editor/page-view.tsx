@@ -1,5 +1,6 @@
 /**
- * Read-only page for users who can't edit (Viewers): the server's rendered HTML.
+ * Read-only page for users who can't edit (Viewers): the server's rendered
+ * HTML, under a row's properties.
  */
 import { RawHTML } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
@@ -7,6 +8,7 @@ import { __ } from '@wordpress/i18n';
 
 import { PageMenu } from '../app/sidebar/page-menu';
 import { SidebarToggle } from '../app/sidebar/sidebar-toggle';
+import { ReaderRowFields } from '../databases/row-fields';
 import { Breadcrumbs } from './breadcrumbs';
 import { EditedByLine, ICON_META } from './page-header';
 import { LoadingPage, MissingPage } from './page-message';
@@ -59,6 +61,10 @@ export function PageView( { pageId }: { pageId: number } ) {
 						name={ page.last_editor?.name }
 						avatar={ page.last_editor?.avatar }
 						modifiedGmt={ page.modified_gmt }
+					/>
+					<ReaderRowFields
+						parentId={ Number( page.parent ) }
+						meta={ page.meta }
 					/>
 					<RawHTML className="tinta-reader__content">
 						{ page.content.rendered }

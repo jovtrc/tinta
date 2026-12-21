@@ -25,10 +25,10 @@ import { useDispatch, useSelect } from '@wordpress/data';
 import { useRef, useState } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __, sprintf } from '@wordpress/i18n';
-import { Icon, page as pageIcon } from '@wordpress/icons';
 import type { MouseEvent } from 'react';
 
 import { pageUrl } from '../config';
+import { PageIcon } from '../page-icon';
 import { store as workspaceStore, type TreePage } from '../store';
 import { store as uiStore } from '../store/ui';
 import { menuPosition, PageMenu } from './page-menu';
@@ -233,7 +233,7 @@ function RowContent( { page, list, section, onOpen }: RowProps ) {
 				onClick={ ( event ) => onOpen( event, page.id ) }
 			>
 				<span className="tinta-tree__icon" aria-hidden="true">
-					{ page.icon || <Icon icon={ pageIcon } size={ 18 } /> }
+					<PageIcon page={ page } />
 				</span>
 				<span className="tinta-tree__title">{ titleOf( page ) }</span>
 			</a>

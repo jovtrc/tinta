@@ -150,8 +150,8 @@ final class Values_Test extends WP_UnitTestCase {
 			'unknown option'   => array( array( 'status' => 'Blocked' ), '“Blocked” isn’t an option of Status. Options: Not started, In progress, Done.' ),
 			'option elsewhere' => array( array( 'kind' => 1 ), '“1” isn’t an option of Kind. Options: Bug, Idea.' ),
 			'one bad tag'      => array( array( 'tags' => array( 'Docs', 'Typo' ) ), '“Typo” isn’t an option of Tags.' ),
-			'unknown person'   => array( array( 'owner' => array( 999999 ) ), 'Owner takes the IDs of people in the workspace, and 999999 isn’t one.' ),
-			'person by email'  => array( array( 'owner' => 'someone@example.com' ), 'Owner takes the IDs of people in the workspace' ),
+			'unknown person'   => array( array( 'owner' => array( 999999 ) ), 'Owner takes the IDs of people who can edit pages, and 999999 isn’t one.' ),
+			'person by email'  => array( array( 'owner' => 'someone@example.com' ), 'Owner takes the IDs of people who can edit pages' ),
 			'other date'       => array( array( 'due' => '31/12/2026' ), 'Due takes a date like 2026-12-31' ),
 			'no such day'      => array( array( 'due' => '2026-02-30' ), 'Due takes a date like 2026-12-31' ),
 			'no such hour'     => array( array( 'due' => '2026-02-03T24:00' ), 'Due takes a date like 2026-12-31' ),
@@ -164,12 +164,17 @@ final class Values_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * People without a Tinta role can't be set.
+	 * Only people who can edit pages can be set: not Viewers, nor people
+	 * without a Tinta role.
 	 */
-	public function test_takes_only_people_in_the_workspace(): void {
+	public function test_takes_only_people_who_edit_pages(): void {
 		$subscriber = self::factory()->user->create( array( 'role' => 'subscriber' ) );
+		$viewer     = self::factory()->user->create( array( 'role' => Roles::VIEWER ) );
+		$member     = self::factory()->user->create( array( 'role' => Roles::MEMBER ) );
 
 		$this->assertInstanceOf( WP_Error::class, Values::check( $this->database_id, array( 'owner' => array( $subscriber ) ) ) );
+		$this->assertInstanceOf( WP_Error::class, Values::check( $this->database_id, array( 'owner' => array( $viewer ) ) ) );
+		$this->assertSame( array( 'owner' => array( $member ) ), Values::check( $this->database_id, array( 'owner' => array( $member ) ) ) );
 	}
 
 	/**
@@ -258,6 +263,40 @@ final class Values_Test extends WP_UnitTestCase {
 			)
 		);
 		$this->assertSame( 'tinta_not_in_database', $outside->get_data()['code'] );
+	}
+
+	/**
+	 * A page read and sent back whole saves, as the editor sends it when
+	 * another field changes, even with a value that no longer fits.
+	 */
+	public function test_saves_a_page_sent_back_whole(): void {
+		$member = self::factory()->user->create( array( 'role' => Roles::MEMBER ) );
+		$row_id = $this->create_page( 'Fix the login', $this->database_id );
+		Values::update(
+			$row_id,
+			array(
+				'owner'    => array( $member ),
+				'estimate' => 2,
+			)
+		);
+		( new \WP_User( $member ) )->set_role( 'subscriber' );
+
+		$meta                 = $this->rest( 'GET', '/wp/v2/tinta-docs/' . $row_id )->get_data()['meta'];
+		$meta['_tinta_icon']  = '🐛';
+		$meta[ Values::META ] = json_decode( (string) wp_json_encode( $meta[ Values::META ] ), true );
+		$meta[ Schema::META ] = json_decode( (string) wp_json_encode( $meta[ Schema::META ] ), true );
+		$saved                = $this->rest( 'POST', '/wp/v2/tinta-docs/' . $row_id, array( 'meta' => $meta ) );
+
+		$this->assertSame( 200, $saved->get_status(), (string) wp_json_encode( $saved->get_data() ) );
+		$this->assertSame( '🐛', get_post_meta( $row_id, '_tinta_icon', true ) );
+		$this->assertSame(
+			array(
+				'owner'    => array( $member ),
+				'estimate' => 2,
+			),
+			get_post_meta( $row_id, Values::META, true )
+		);
+		$this->assertFalse( metadata_exists( 'post', $row_id, Schema::META ) );
 	}
 
 	/**

@@ -70,7 +70,23 @@ const CANVAS_STYLES = [
 		.tinta-block-handles { position: absolute; inset: 0; pointer-events: none; }
 		.tinta-block-handle { position: absolute; display: flex; align-items: center; justify-content: center; width: 24px; height: 28px; padding: 0; color: #949494; background: none; border: 0; border-radius: 4px; cursor: grab; pointer-events: auto; }
 		.tinta-block-handle:hover { color: #1e1e1e; background: rgba(0, 0, 0, 0.05); }
-		.tinta-block-handle svg { fill: currentColor; }`,
+		.tinta-block-handle svg { fill: currentColor; }
+		.tinta-properties { display: grid; grid-template-columns: minmax(96px, 160px) 1fr; gap: 2px 12px; margin: 0 0 32px; font-size: 14px; line-height: 20px; }
+		.tinta-properties__row { display: contents; }
+		.tinta-properties__name { padding: 6px 0; color: #757575; }
+		.tinta-properties__value { min-width: 0; margin: 0; }
+		.tinta-properties__toggle, .tinta-properties__input { box-sizing: border-box; width: 100%; min-height: 32px; margin: 0; padding: 6px; font: inherit; color: inherit; text-align: start; background: none; border: 0; border-radius: 4px; }
+		.tinta-properties__toggle { cursor: pointer; }
+		.tinta-properties__input { display: block; resize: none; field-sizing: content; }
+		.tinta-properties__toggle:hover, .tinta-properties__input:hover { background: rgba(0, 0, 0, 0.05); }
+		.tinta-properties__input:focus { outline: 0; box-shadow: inset 0 0 0 1px var(--wp-admin-theme-color, #3858e9); }
+		.tinta-properties__input::placeholder, .tinta-properties__empty { color: #949494; }
+		.tinta-properties__checkbox { margin: 8px 6px; }
+		.tinta-properties__list { display: flex; flex-wrap: wrap; gap: 4px 8px; }
+		.tinta-properties__text { white-space: pre-wrap; }
+		.tinta-option { display: inline-block; max-width: 100%; padding: 0 6px; overflow: hidden; font-size: 13px; border-radius: 4px; text-overflow: ellipsis; white-space: nowrap; }
+		.tinta-person { display: inline-flex; align-items: center; gap: 6px; }
+		.tinta-person__avatar { border-radius: 50%; }`,
 	},
 ];
 

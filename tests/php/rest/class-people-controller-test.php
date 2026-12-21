@@ -36,11 +36,18 @@ final class People_Controller_Test extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Viewers can't read notes, so they don't get the list.
+	 * Viewers get the list too, for the people properties they read; people
+	 * outside the workspace don't.
 	 */
-	public function test_viewers_are_refused(): void {
+	public function test_only_the_workspace_sees_the_list(): void {
+		$this->user( Roles::MEMBER, 'Maria' );
 		wp_set_current_user( $this->user( Roles::VIEWER, 'Vera' ) );
+		$response = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/tinta/v1/people' ) );
 
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertContains( 'Maria', array_column( $response->get_data(), 'name' ) );
+
+		wp_set_current_user( $this->user( 'subscriber', 'Sam' ) );
 		$response = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/tinta/v1/people' ) );
 
 		$this->assertSame( 403, $response->get_status() );

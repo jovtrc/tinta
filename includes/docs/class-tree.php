@@ -7,6 +7,7 @@
 
 namespace Tinta\Docs;
 
+use Tinta\Databases\Schema;
 use Tinta\Workspace\Settings;
 use WP_Post;
 
@@ -15,10 +16,11 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Pages in the tree, read straight from `post_parent` a level at a time, so
  * nothing loads or caches the whole tree. A generation number goes up on every
- * change to a page's title, parent, order, status or icon, so open workspaces
- * know when to read again.
+ * change to a page's title, parent, order, status or icon, and when a page
+ * becomes a database or stops being one, so open workspaces know when to read
+ * again. A database's pages are its rows: the sidebar doesn't list them.
  *
- * @phpstan-type Page array{id: int, parent: int, title: string, icon: string, subpages: int}
+ * @phpstan-type Page array{id: int, parent: int, title: string, icon: string, subpages: int, database: bool}
  */
 final class Tree {
 
@@ -72,13 +74,15 @@ final class Tree {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One level of titles and icons; WP_Query would load every page's content.
 		$rows  = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT p.ID, p.post_parent, p.post_title, m.meta_value AS icon
+				"SELECT p.ID, p.post_parent, p.post_title, m.meta_value AS icon, d.meta_id AS database_meta
 				FROM {$wpdb->posts} p
 				LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s
+				LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = %s
 				WHERE p.post_parent = %d AND p.post_type = %s AND p.post_status = 'private'
 				ORDER BY p.menu_order, p.post_title, p.ID
 				LIMIT %d, %d",
 				Post_Type::ICON_META,
+				Schema::META,
 				$parent_id,
 				Post_Type::NAME,
 				$offset,
@@ -112,11 +116,13 @@ final class Tree {
 		$in   = implode( ',', $ids );
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT p.ID, p.post_parent, p.post_title, m.meta_value AS icon
+				"SELECT p.ID, p.post_parent, p.post_title, m.meta_value AS icon, d.meta_id AS database_meta
 				FROM {$wpdb->posts} p
 				LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s
+				LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = %s
 				WHERE p.ID IN ({$in}) AND p.post_type = %s AND p.post_status = 'private'",
 				Post_Type::ICON_META,
+				Schema::META,
 				Post_Type::NAME
 			)
 		);
@@ -391,14 +397,15 @@ final class Tree {
 	}
 
 	/**
-	 * Bumps when a page icon changes.
+	 * Bumps when a page icon changes, and when a page becomes a database or
+	 * stops being one (a change to its properties leaves the tree as it is).
 	 *
 	 * @param int|int[] $meta_id  Meta ID, or IDs when deleting.
 	 * @param int       $post_id  Post ID.
 	 * @param string    $meta_key Meta key.
 	 */
 	public function on_meta_change( int|array $meta_id, int $post_id, string $meta_key ): void {
-		if ( Post_Type::ICON_META === $meta_key ) {
+		if ( Post_Type::ICON_META === $meta_key || ( Schema::META === $meta_key && 'updated_post_meta' !== current_action() ) ) {
 			$this->bump();
 		}
 	}
@@ -468,18 +475,20 @@ final class Tree {
 	}
 
 	/**
-	 * Pages from rows, with how many subpages each has.
+	 * Pages from rows, with how many subpages each has and whether it's a database.
 	 *
-	 * @param object[] $rows Rows with ID, post_parent, post_title and icon.
+	 * @param object[] $rows Rows with ID, post_parent, post_title, icon and database_meta.
 	 * @return list<Page>
 	 */
 	private function with_subpages( array $rows ): array {
-		$pages  = array_map( array( self::class, 'row' ), $rows );
-		$counts = $this->subpage_counts( array_column( $pages, 'id' ) );
+		$counts = $this->subpage_counts( array_map( static fn( object $row ): int => (int) $row->ID, $rows ) );
 
 		return array_map(
-			static fn( array $page ): array => $page + array( 'subpages' => $counts[ $page['id'] ] ?? 0 ),
-			$pages
+			static fn( object $row ): array => self::row( $row ) + array(
+				'subpages' => $counts[ (int) $row->ID ] ?? 0,
+				'database' => ! empty( $row->database_meta ),
+			),
+			array_values( $rows )
 		);
 	}
 

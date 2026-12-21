@@ -219,7 +219,7 @@ final class Tree_Controller extends WP_REST_Controller {
 
 	/**
 	 * The top level, then the subpages of each expanded page whose parents are
-	 * all expanded, a level at a time.
+	 * all expanded, a level at a time. A database's rows aren't listed.
 	 *
 	 * @param array<int, int> $expanded Expanded page IDs, as keys.
 	 * @return list<array{parent: int, pages: list<array<string, mixed>>, total: int}>
@@ -236,7 +236,7 @@ final class Tree_Controller extends WP_REST_Controller {
 				$levels[] = $level;
 
 				foreach ( $level['pages'] as $page ) {
-					if ( $page['subpages'] && isset( $expanded[ $page['id'] ] ) ) {
+					if ( $page['subpages'] && ! $page['database'] && isset( $expanded[ $page['id'] ] ) ) {
 						$next[] = $page['id'];
 					}
 				}
@@ -299,6 +299,10 @@ final class Tree_Controller extends WP_REST_Controller {
 								'title'    => array( 'type' => 'string' ),
 								'icon'     => array( 'type' => 'string' ),
 								'subpages' => array( 'type' => 'integer' ),
+								'database' => array(
+									'description' => __( 'Whether the page is a database, whose subpages are its rows.', 'tinta' ),
+									'type'        => 'boolean',
+								),
 							),
 						),
 					),

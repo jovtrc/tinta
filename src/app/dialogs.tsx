@@ -4,6 +4,8 @@
  */
 import { useDispatch, useSelect } from '@wordpress/data';
 
+import { PropertiesDialog } from '../databases/properties-dialog';
+import { TurnIntoPage } from '../databases/turn-into-page';
 import { SetupWizard } from './setup/setup-wizard';
 import { ImportDialog } from './sidebar/import-dialog';
 import { MoveDialog } from './sidebar/move-dialog';
@@ -67,6 +69,10 @@ export function Dialogs( { currentId, onOpen }: DialogsProps ) {
 			return <RenameDialog page={ page } onClose={ closeDialog } />;
 		case 'move':
 			return <MoveDialog page={ page } onClose={ closeDialog } />;
+		case 'properties':
+			return <PropertiesDialog page={ page } onClose={ closeDialog } />;
+		case 'turn-into-page':
+			return <TurnIntoPage page={ page } onClose={ closeDialog } />;
 		case 'move-to-trash':
 			return (
 				<TrashConfirm
