@@ -43,6 +43,7 @@ final class Plugin {
 		( new Databases\Schema() )->register();
 		( new Databases\Values() )->register();
 		( new Databases\Values_Index() )->register();
+		( new Databases\Row_Order() )->register();
 		( new Cache\Tree_Pulse( $tree ) )->register();
 		( new Docs\Page_Pulse() )->register();
 		( new Rest\Tree_Controller( $tree ) )->register();

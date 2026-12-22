@@ -187,6 +187,14 @@ final class Values_Index {
 	}
 
 	/**
+	 * Whether this site has the table. A site whose database user can't
+	 * create tables works without it.
+	 */
+	public static function exists(): bool {
+		return (bool) self::state();
+	}
+
+	/**
 	 * Whether a database's rows are all in the table, so queries can use it.
 	 *
 	 * @param int $database_id Database page ID.
@@ -487,6 +495,7 @@ final class Values_Index {
 		$state = self::state();
 		if ( count( $pages ) < self::BATCH ) {
 			unset( $state['pending'][ $database_id ] );
+			wp_cache_set_posts_last_changed();
 		} else {
 			$state['pending'][ $database_id ] = (int) end( $ids );
 		}

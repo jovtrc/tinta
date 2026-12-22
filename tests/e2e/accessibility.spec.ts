@@ -8,6 +8,7 @@ import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 import type { Page } from '@playwright/test';
 
 import {
+	createDatabase,
 	createPage,
 	deleteAllPages,
 	setSetupDone,
@@ -85,6 +86,35 @@ test.describe( 'Accessibility', () => {
 			`page=tinta&doc=${ handbook }`
 		);
 		await expect( sidebarLink( page, 'Handbook' ) ).toBeVisible();
+
+		await expectAccessible( page, [ WORKSPACE ] );
+	} );
+
+	test( 'a database', async ( { admin, page, requestUtils } ) => {
+		const tasks = await createDatabase(
+			requestUtils,
+			'Tasks',
+			[
+				{ name: 'Status', type: 'status' },
+				{ name: 'Due', type: 'date' },
+				{ name: 'Urgent', type: 'checkbox' },
+			],
+			[
+				{
+					title: 'Fix the login',
+					values: { status: 'Done', due: '2026-12-31', urgent: true },
+				},
+				{ title: 'Write the docs' },
+			]
+		);
+		await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+		await page
+			.getByRole( 'columnheader', { name: 'Due' } )
+			.getByRole( 'button' )
+			.click();
+		await expect(
+			page.getByRole( 'columnheader', { name: 'Due' } )
+		).toHaveAttribute( 'aria-sort', 'ascending' );
 
 		await expectAccessible( page, [ WORKSPACE ] );
 	} );

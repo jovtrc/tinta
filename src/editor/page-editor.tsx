@@ -85,8 +85,8 @@ const CANVAS_STYLES = [
 		.tinta-properties__list { display: flex; flex-wrap: wrap; gap: 4px 8px; }
 		.tinta-properties__text { white-space: pre-wrap; }
 		.tinta-option { display: inline-block; max-width: 100%; padding: 0 6px; overflow: hidden; font-size: 13px; border-radius: 4px; text-overflow: ellipsis; white-space: nowrap; }
-		.tinta-person { display: inline-flex; align-items: center; gap: 6px; }
-		.tinta-person__avatar { border-radius: 50%; }`,
+		.tinta-properties__person { display: inline-flex; align-items: center; gap: 6px; }
+		.tinta-properties__avatar { border-radius: 50%; }`,
 	},
 ];
 

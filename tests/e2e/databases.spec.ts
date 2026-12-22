@@ -4,6 +4,7 @@
 import { expect, test } from '@wordpress/e2e-test-utils-playwright';
 
 import {
+	createDatabase,
 	createPage,
 	deleteAllPages,
 	getPage,
@@ -37,7 +38,7 @@ test( 'turns a page into a database whose pages fill in its properties', async (
 	await sidebarLink( page, 'Tasks' ).click( { button: 'right' } );
 	await page.getByRole( 'menuitem', { name: 'Turn into database' } ).click();
 
-	const rows = page.getByRole( 'list', { name: 'Pages in “Tasks”' } );
+	const rows = page.getByRole( 'table', { name: 'Pages in “Tasks”' } );
 	await expect( rows.getByRole( 'link' ) ).toHaveText( [ 'Fix the login' ] );
 	await expect(
 		page.getByRole( 'button', { name: 'Expand “Tasks”' } )
@@ -70,7 +71,11 @@ test( 'turns a page into a database whose pages fill in its properties', async (
 	await dialog.getByRole( 'button', { name: 'Save' } ).click();
 
 	await expect( dialog ).toBeHidden();
-	await expect( page.getByText( 'Status · Estimate' ) ).toBeVisible();
+	await expect( rows.getByRole( 'columnheader' ) ).toHaveText( [
+		'Title',
+		'Status',
+		'Estimate',
+	] );
 	const schema = (
 		( await getPage( requestUtils, tasks ) ).meta as unknown as DatabaseMeta
 	 )._tinta_database;
@@ -108,6 +113,10 @@ test( 'turns a page into a database whose pages fill in its properties', async (
 		.getByRole( 'navigation', { name: 'Breadcrumbs' } )
 		.getByRole( 'link', { name: 'Tasks' } )
 		.click();
+	await expect( rows.getByRole( 'cell' ) ).toHaveText( [
+		'In progress',
+		'3',
+	] );
 	await page
 		.locator( 'main' )
 		.getByRole( 'button', { name: 'New page' } )
@@ -147,7 +156,7 @@ test( 'turns a database back into a page', async ( {
 	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
 
 	await expect(
-		page.getByRole( 'list', { name: 'Pages in “Tasks”' } )
+		page.getByRole( 'table', { name: 'Pages in “Tasks”' } )
 	).toBeVisible();
 	await page.getByRole( 'button', { name: 'Page actions' } ).click();
 	await page.getByRole( 'menuitem', { name: 'Turn into page' } ).click();
@@ -196,4 +205,87 @@ test( 'fills in the properties of a database inside another', async ( {
 	expect( ( meta as unknown as DatabaseMeta )._tinta_values ).toEqual( {
 		status: 3,
 	} );
+} );
+
+test( 'sorts a database by its columns, a page at a time', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	const titles = Array.from(
+		{ length: 51 },
+		( _, index ) => `Task ${ String( index + 1 ).padStart( 2, '0' ) }`
+	);
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[ { name: 'Estimate', type: 'number' } ],
+		titles.map( ( title, index ) => ( {
+			title,
+			values: index < 50 ? { estimate: 50 - index } : {},
+		} ) )
+	);
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+
+	const table = page.getByRole( 'table', { name: 'Pages in “Tasks”' } );
+	const rows = table.getByRole( 'rowheader' );
+	const next = page.getByRole( 'button', { name: 'Next page' } );
+	await expect( rows ).toHaveText( titles.slice( 0, 50 ) );
+	await expect( page.getByText( '1–50 of 51' ) ).toBeVisible();
+	await next.click();
+	await expect( rows ).toHaveText( [ 'Task 51' ] );
+
+	const estimate = table.getByRole( 'columnheader', { name: 'Estimate' } );
+	await estimate.getByRole( 'button' ).click();
+	await expect( rows ).toHaveText( titles.slice( 0, 50 ).reverse() );
+	await expect( estimate ).toHaveAttribute( 'aria-sort', 'ascending' );
+	await next.click();
+	await expect( rows ).toHaveText( [ 'Task 51' ] );
+
+	await estimate.getByRole( 'button' ).click();
+	await expect( rows.first() ).toHaveText( 'Task 01' );
+	await expect( estimate ).toHaveAttribute( 'aria-sort', 'descending' );
+
+	const title = table.getByRole( 'columnheader', { name: 'Title' } );
+	await title.getByRole( 'button' ).click();
+	await title.getByRole( 'button' ).click();
+	await expect( rows.first() ).toHaveText( 'Task 51' );
+	await title.getByRole( 'button' ).click();
+	await expect( rows.first() ).toHaveText( 'Task 01' );
+	await expect( title ).toHaveAttribute( 'aria-sort', 'none' );
+} );
+
+test( 'drops a row moved out of its database', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[],
+		[ { title: 'Fix the login' }, { title: 'Write the docs' } ]
+	);
+	await createPage( requestUtils, 'Handbook' );
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+
+	const rows = page
+		.getByRole( 'table', { name: 'Pages in “Tasks”' } )
+		.getByRole( 'rowheader' );
+	await expect( rows ).toHaveText( [ 'Fix the login', 'Write the docs' ] );
+	await rows.getByRole( 'link', { name: 'Fix the login' } ).click();
+	await page.getByRole( 'button', { name: 'Page actions' } ).click();
+	await page.getByRole( 'menuitem', { name: 'Move to…' } ).click();
+	await page
+		.getByRole( 'combobox', { name: 'Move inside' } )
+		.fill( 'Handbook' );
+	await page.getByRole( 'option', { name: 'Handbook' } ).click();
+	await page
+		.getByRole( 'dialog' )
+		.getByRole( 'button', { name: 'Move', exact: true } )
+		.click();
+	await expect( page.getByRole( 'dialog' ) ).toBeHidden();
+
+	await sidebarLink( page, 'Tasks' ).click();
+	await expect( rows ).toHaveText( [ 'Write the docs' ] );
 } );

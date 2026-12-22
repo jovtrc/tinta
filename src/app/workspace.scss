@@ -1435,13 +1435,13 @@ body.tinta-fullscreen.tinta-workspace-screen {
 	white-space: nowrap;
 }
 
-.tinta-person {
+.tinta-properties__person {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
 }
 
-.tinta-person__avatar {
+.tinta-properties__avatar {
 	border-radius: 50%;
 }
 
@@ -1451,6 +1451,10 @@ body.tinta-fullscreen.tinta-workspace-screen {
 	align-items: flex-start;
 	gap: 8px;
 	padding: 8px;
+}
+
+.tinta-reader__page.tinta-database {
+	max-width: 1200px;
 }
 
 .tinta-database__icon.components-button,
@@ -1492,32 +1496,87 @@ body.tinta-fullscreen.tinta-workspace-screen {
 	font-weight: 600;
 }
 
-.tinta-database__rows {
-	margin: 0 0 16px;
-	padding: 0;
-	list-style: none;
+.tinta-table__scroller {
+	overflow-x: auto;
 }
 
-.tinta-database__row {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 8px 4px;
-	color: inherit;
-	text-decoration: none;
-	border-bottom: 1px solid #f0f0f0;
+.tinta-table {
+	width: 100%;
+	font-size: 14px;
+	line-height: 20px;
+	border-collapse: collapse;
 
-	&:hover {
+	th,
+	td {
+		max-width: 280px;
+		padding: 8px;
+		font-weight: 400;
+		text-align: start;
+		vertical-align: top;
+		border-bottom: 1px solid #f0f0f0;
+	}
+
+	th:first-child {
+		min-width: 200px;
+		max-width: 400px;
+		padding-inline-start: 4px;
+	}
+
+	thead th {
+		padding: 4px 0;
+		white-space: nowrap;
+	}
+
+	thead .components-button {
+		padding-inline: 8px;
+		color: #757575;
+
+		&:hover {
+			color: var(--wp-admin-theme-color, #3858e9);
+		}
+	}
+
+	tbody tr:hover {
 		background: rgba(0, 0, 0, 0.03);
 	}
 
-	&:focus-visible {
-		outline: 2px solid var(--wp-admin-theme-color, #3858e9);
-		outline-offset: -2px;
+	.tinta-properties__text {
+		white-space: nowrap;
+	}
+
+	.tinta-properties__avatar {
+		flex: none;
+	}
+
+	.is-multi_select,
+	.is-text {
+		min-width: 160px;
+	}
+
+	// Two lines of a long text; the page shows it whole.
+	.is-text .tinta-properties__text {
+		display: -webkit-box;
+		overflow: hidden;
+		white-space: normal;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
 	}
 }
 
-.tinta-database__row-icon {
+.tinta-table__title {
+	display: flex;
+	gap: 8px;
+	font-weight: 500;
+	color: inherit;
+	text-decoration: none;
+
+	&:focus-visible {
+		outline: 2px solid var(--wp-admin-theme-color, #3858e9);
+		outline-offset: 2px;
+	}
+}
+
+.tinta-table__icon {
 	display: flex;
 	flex: none;
 	justify-content: center;
@@ -1526,6 +1585,16 @@ body.tinta-fullscreen.tinta-workspace-screen {
 	svg {
 		fill: currentcolor;
 	}
+}
+
+.tinta-table__pagination {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 4px;
+	padding: 8px 0;
+	font-size: 13px;
+	color: #757575;
 }
 
 .tinta-database__empty {

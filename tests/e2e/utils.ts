@@ -74,6 +74,45 @@ export async function createPage(
 }
 
 /**
+ * Creates a database with rows, in the order given.
+ *
+ * @param requestUtils REST helpers.
+ * @param title        Database title.
+ * @param properties   Its properties.
+ * @param rows         Each row's title and values.
+ * @return The database's page ID.
+ */
+export async function createDatabase(
+	requestUtils: RequestUtils,
+	title: string,
+	properties: object[],
+	rows: Array< { title: string; values?: object } > = []
+): Promise< number > {
+	const id = await createPage( requestUtils, title );
+
+	await requestUtils.rest( {
+		method: 'POST',
+		path: `/wp/v2/tinta-docs/${ id }`,
+		data: { meta: { _tinta_database: { properties } } },
+	} );
+	await requestUtils.batchRest(
+		rows.map( ( row, index ) => ( {
+			method: 'POST',
+			path: '/wp/v2/tinta-docs',
+			body: {
+				title: row.title,
+				status: 'private',
+				parent: id,
+				menu_order: index,
+				meta: { _tinta_values: row.values ?? {} },
+			},
+		} ) )
+	);
+
+	return id;
+}
+
+/**
  * Deletes every page, trashed ones included.
  *
  * @param requestUtils REST helpers.

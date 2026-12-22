@@ -1,21 +1,18 @@
 /**
  * A database page: its icon and title, its own properties when it's a row of
- * another database, the text it had before it was one, the names of its
- * properties, and its pages (the rows), a hundred at a time, in the tree's
- * order. People who edit pages change the icon and the properties, and add
- * pages. Each row shows its values when it opens.
+ * another database, the text it had before it was one, and a table of its
+ * pages (the rows) with their properties. People who edit pages change the
+ * icon and the properties, and add pages.
  */
-import { Button, Dropdown, Spinner } from '@wordpress/components';
+import { Button, Dropdown } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
-import { RawHTML, useState } from '@wordpress/element';
+import { RawHTML } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { plus } from '@wordpress/icons';
 import { store as noticesStore } from '@wordpress/notices';
-import type { MouseEvent } from 'react';
 
-import { config, pageUrl } from '../app/config';
-import { PageIcon } from '../app/page-icon';
+import { config } from '../app/config';
 import { PageMenu } from '../app/sidebar/page-menu';
 import { SidebarToggle } from '../app/sidebar/sidebar-toggle';
 import { store as workspaceStore, type TreePage } from '../app/store';
@@ -27,6 +24,7 @@ import { Breadcrumbs } from '../editor/breadcrumbs';
 import { EmojiPicker } from '../editor/emoji-picker';
 import { LoadingPage } from '../editor/page-message';
 import { ICON_META } from '../editor/page-header';
+import { DatabaseTable } from './database-table';
 import { SavedRowFields } from './row-fields';
 import { useContent, useDefinition } from './use-definition';
 
@@ -51,15 +49,7 @@ export function DatabaseView( { pageId }: { pageId: number } ) {
 	}
 
 	const title = decodeEntities( page.title ) || __( 'Untitled', 'tinta' );
-	const names = definition?.properties.map( ( { name } ) => name ) ?? [];
-	const emptyNote =
-		definition && config.canCreate
-			? __(
-					'No properties yet. Add some, like a status or a date, and each page here gets them.',
-					'tinta'
-				)
-			: '';
-	const note = names.length ? names.join( ' · ' ) : emptyNote;
+	const hasNoProperties = definition?.properties.length === 0;
 
 	return (
 		<div className="tinta-editor">
@@ -95,8 +85,13 @@ export function DatabaseView( { pageId }: { pageId: number } ) {
 							{ content }
 						</RawHTML>
 					) }
-					{ note && (
-						<p className="tinta-database__properties">{ note }</p>
+					{ hasNoProperties && config.canCreate && (
+						<p className="tinta-database__properties">
+							{ __(
+								'No properties yet. Add some, like a status or a date, and each page here gets them.',
+								'tinta'
+							) }
+						</p>
 					) }
 					<div className="tinta-database__toolbar">
 						<h2 className="tinta-database__heading">
@@ -113,7 +108,12 @@ export function DatabaseView( { pageId }: { pageId: number } ) {
 							</Button>
 						) }
 					</div>
-					<RowList pageId={ pageId } title={ title } />
+					<DatabaseTable
+						key={ pageId }
+						pageId={ pageId }
+						title={ title }
+						properties={ definition?.properties ?? [] }
+					/>
 				</div>
 			</div>
 		</div>
@@ -190,106 +190,5 @@ function DatabaseIcon( { page }: { page: TreePage } ) {
 				/>
 			) }
 		/>
-	);
-}
-
-/**
- * The database's pages, loaded a hundred at a time.
- *
- * @param props        Props.
- * @param props.pageId Database page ID.
- * @param props.title  Database title.
- */
-function RowList( { pageId, title }: { pageId: number; title: string } ) {
-	const { rows, rest } = useSelect(
-		( select ) => {
-			const { getChildren, getLevel } = select( workspaceStore );
-			const children = getChildren( pageId );
-			const level = children && getLevel( pageId );
-
-			return {
-				rows: children,
-				rest: level ? level.total - level.ids.length : 0,
-			};
-		},
-		[ pageId ]
-	);
-	const { loadMore } = useDispatch( workspaceStore );
-	const [ isLoading, setLoading ] = useState( false );
-
-	if ( ! rows ) {
-		return <Spinner />;
-	}
-
-	if ( ! rows.length ) {
-		return (
-			<p className="tinta-database__empty">
-				{ __( 'No pages yet.', 'tinta' ) }
-			</p>
-		);
-	}
-
-	const open = ( event: MouseEvent, id: number ) => {
-		if ( event.button === 0 && ! event.metaKey && ! event.ctrlKey ) {
-			event.preventDefault();
-			navigateTo( id );
-		}
-	};
-
-	return (
-		<>
-			<ul
-				className="tinta-database__rows"
-				aria-label={ sprintf(
-					/* translators: %s: database title. */
-					__( 'Pages in “%s”', 'tinta' ),
-					title
-				) }
-			>
-				{ rows.map( ( row ) => (
-					<li key={ row.id }>
-						<a
-							className="tinta-database__row"
-							href={ pageUrl( row.id ) }
-							onClick={ ( event ) => open( event, row.id ) }
-						>
-							<span
-								className="tinta-database__row-icon"
-								aria-hidden="true"
-							>
-								<PageIcon page={ row } />
-							</span>
-							<span>
-								{ decodeEntities( row.title ) ||
-									__( 'Untitled', 'tinta' ) }
-							</span>
-						</a>
-					</li>
-				) ) }
-			</ul>
-			{ rest > 0 && (
-				<Button
-					variant="link"
-					isBusy={ isLoading }
-					disabled={ isLoading }
-					accessibleWhenDisabled
-					onClick={ () => {
-						setLoading( true );
-						loadMore( pageId ).finally( () => setLoading( false ) );
-					} }
-				>
-					{ sprintf(
-						/* translators: %d: number of pages not shown yet. */
-						_n(
-							'Show %d more page',
-							'Show %d more pages',
-							rest,
-							'tinta'
-						),
-						rest
-					) }
-				</Button>
-			) }
-		</>
 	);
 }

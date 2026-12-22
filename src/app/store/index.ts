@@ -38,6 +38,18 @@ export type PageChanges = Partial<
  */
 const MAX_LEVELS = 500;
 
+/**
+ * Makes core-data load its lists of pages again, like a database's rows,
+ * after a change that didn't go through it. Its own saves already do.
+ *
+ * @param registry Data registry.
+ */
+function reloadPageLists( registry: DataRegistry ) {
+	registry
+		.dispatch( coreStore )
+		.receiveEntityRecords( 'postType', POST_TYPE, [], undefined, true );
+}
+
 type Action =
 	| { type: 'RECEIVE_TREE'; tree: TreeResponse; mode: ReceiveMode }
 	| { type: 'SET_PINNED'; pinned: number[] }
@@ -138,7 +150,7 @@ const actions = {
 	 */
 	refreshTree:
 		( pageId = 0 ) =>
-		async ( { dispatch, select }: ThunkArgs ) => {
+		async ( { dispatch, select, registry }: ThunkArgs ) => {
 			const tree = await apiFetch< TreeResponse >( {
 				path: addQueryArgs( openPath( pageId ), {
 					parents:
@@ -151,6 +163,7 @@ const actions = {
 
 			dispatch( actions.receiveTree( tree, 'replace' ) );
 			dispatch.invalidateResolutionForStore();
+			reloadPageLists( registry );
 		},
 
 	/**
@@ -265,7 +278,7 @@ const actions = {
 	 */
 	movePage:
 		( id: number, parent: number, position?: number ) =>
-		async ( { dispatch, select }: ThunkArgs ) => {
+		async ( { dispatch, select, registry }: ThunkArgs ) => {
 			const from = select.getPage( id )?.parent ?? 0;
 
 			dispatch( { type: 'MOVE_PAGE', id, parent, position } );
@@ -277,6 +290,7 @@ const actions = {
 				} );
 			} finally {
 				dispatch.reloadLevels( [ from, parent ], [ id ] );
+				reloadPageLists( registry );
 			}
 		},
 

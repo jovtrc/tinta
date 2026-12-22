@@ -100,7 +100,12 @@ export function RowProperties( {
  * @param props.people   People a person property can name.
  * @param props.onChange Changes the value.
  */
-function PropertyValue( { property, value, people, onChange }: ValueProps ) {
+export function PropertyValue( {
+	property,
+	value,
+	people,
+	onChange,
+}: ValueProps ) {
 	if ( property.type === 'checkbox' ) {
 		return (
 			<input
@@ -459,10 +464,10 @@ export function OptionPill( { option }: { option: PropertyOption } ) {
  */
 function PersonName( { person }: { person?: Person } ) {
 	return (
-		<span className="tinta-person">
+		<span className="tinta-properties__person">
 			{ person?.avatar && (
 				<img
-					className="tinta-person__avatar"
+					className="tinta-properties__avatar"
 					src={ person.avatar }
 					alt=""
 					width={ 20 }
