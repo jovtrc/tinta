@@ -151,6 +151,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 					'parent'   => 0,
 					'position' => 0,
 					'subpages' => 2,
+					'database' => false,
 				),
 				array(
 					'id'       => $first,
@@ -159,6 +160,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 					'parent'   => $handbook,
 					'position' => 0,
 					'subpages' => 0,
+					'database' => false,
 				),
 				array(
 					'id'       => $second,
@@ -167,6 +169,7 @@ final class Abilities_Test extends WP_UnitTestCase {
 					'parent'   => $handbook,
 					'position' => 1,
 					'subpages' => 0,
+					'database' => false,
 				),
 			),
 			$tree['pages']

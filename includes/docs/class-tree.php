@@ -209,11 +209,12 @@ final class Tree {
 	 * each group in order. Read a level at a time; pages already seen are
 	 * skipped, so a loop in the data ends.
 	 *
-	 * @param int $parent_id Page ID, or 0 for the top level.
-	 * @param int $levels    Levels to go down.
-	 * @return array<int, list<array{id: int, parent: int, title: string, icon: string}>>
+	 * @param int  $parent_id Page ID, or 0 for the top level.
+	 * @param int  $levels    Levels to go down.
+	 * @param bool $with_rows Whether to go into the databases inside; the page asked for always lists its own pages.
+	 * @return array<int, list<array{id: int, parent: int, title: string, icon: string, database: bool}>>
 	 */
-	public function branch( int $parent_id, int $levels = Post_Type::MAX_DEPTH ): array {
+	public function branch( int $parent_id, int $levels = Post_Type::MAX_DEPTH, bool $with_rows = true ): array {
 		$groups = array();
 		$seen   = array( $parent_id => true );
 		$level  = array( $parent_id );
@@ -225,7 +226,10 @@ final class Tree {
 				if ( ! isset( $seen[ $page['id'] ] ) ) {
 					$seen[ $page['id'] ]         = true;
 					$groups[ $page['parent'] ][] = $page;
-					$next[]                      = $page['id'];
+
+					if ( $with_rows || ! $page['database'] ) {
+						$next[] = $page['id'];
+					}
 				}
 			}
 
@@ -451,7 +455,7 @@ final class Tree {
 	 * Pages right inside any of some pages, grouped by parent in order.
 	 *
 	 * @param int[] $parent_ids Page IDs, 0 for the top level.
-	 * @return list<array{id: int, parent: int, title: string, icon: string}>
+	 * @return list<array{id: int, parent: int, title: string, icon: string, database: bool}>
 	 */
 	private function rows_inside( array $parent_ids ): array {
 		global $wpdb;
@@ -460,18 +464,20 @@ final class Tree {
 		$in   = implode( ',', array_map( 'intval', $parent_ids ) );
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT p.ID, p.post_parent, p.post_title, m.meta_value AS icon
+				"SELECT p.ID, p.post_parent, p.post_title, m.meta_value AS icon, d.meta_id AS database_meta
 				FROM {$wpdb->posts} p
 				LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = %s
+				LEFT JOIN {$wpdb->postmeta} d ON d.post_id = p.ID AND d.meta_key = %s
 				WHERE p.post_parent IN ({$in}) AND p.post_type = %s AND p.post_status = 'private'
 				ORDER BY p.post_parent, p.menu_order, p.post_title, p.ID",
 				Post_Type::ICON_META,
+				Schema::META,
 				Post_Type::NAME
 			)
 		);
 		// phpcs:enable
 
-		return array_map( array( self::class, 'row' ), $rows );
+		return array_map( static fn( object $row ): array => self::row( $row ) + array( 'database' => ! empty( $row->database_meta ) ), $rows );
 	}
 
 	/**

@@ -47,13 +47,14 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Setup\Installer`, `Uninstaller` | `includes/setup/` | Roles and caps per site (on activation, new network sites and upgrades); a site's first install starts workspace mode off when the site already publishes content; creates and fills the search and values tables; on delete, removes roles, caps, settings, the search and values tables and people's preferences on every site — pages and their values stay. Upgrades and deletion also drop the whole-tree cache versions before 0.4 kept (`tinta_tree`) |
 | `Tinta\Setup\Wizard` | `includes/setup/class-wizard.php` | Wizard state, sample content |
 | `Tinta\Docs\Post_Type` | `includes/docs/class-post-type.php` | CPT, `_tinta_icon` meta, depth check, revisions cap |
-| `Tinta\Docs\Pages` | `includes/docs/class-pages.php` | Creates and changes pages outside the editor (imports, abilities), with the workspace's rules: private, last among siblings, depth, locks; keeps the versions before and after in revisions |
-| `Tinta\Docs\Finder` | `includes/docs/class-finder.php` | Finds pages by text, by the page they're in and by when they changed: through the search index when it can answer, with `LIKE` otherwise |
+| `Tinta\Docs\Pages` | `includes/docs/class-pages.php` | Creates and changes pages and rows' values outside the editor (imports, abilities), with the workspace's rules: private, last among siblings, depth, locks, values checked before anything is saved; keeps the versions before and after in revisions |
+| `Tinta\Docs\Finder` | `includes/docs/class-finder.php` | Finds pages by text, by the page they're in, by when they changed and, in a database, by their values: through the search index when it can answer, with `LIKE` otherwise and whenever values are involved |
 | `Tinta\Search\Search_Index` | `includes/search/class-search-index.php` | The full-text search table: filled in batches, kept up to date on save, trash and delete, searched in boolean mode |
 | `Tinta\Databases\Schema` | `includes/databases/class-schema.php` | A database's properties (`_tinta_database`): eight types, ids that never change, keys for the values table, options with ids, colors and status groups; checks and saves them, on core REST saves too |
 | `Tinta\Databases\Values` | `includes/databases/class-values.php` | A row's values (`_tinta_values`): checked against its database's properties on core REST saves and kept in one form per type; read by each property's current type, so changing a type rewrites nothing. A value sent back as it reads now isn't checked again: the editor saves a page's whole meta |
 | `Tinta\Databases\Values_Index` | `includes/databases/class-values-index.php` | The values table: one row per value, kept up to date on value and property changes, saves, moves, trash and delete; filled in batches |
 | `Tinta\Databases\Row_Order` | `includes/databases/class-row-order.php` | `tinta_sort` on `wp/v2/tinta-docs`: a database's rows sorted by a property, read from the values table |
+| `Tinta\Databases\Row_Filter` | `includes/databases/class-row-filter.php` | `tinta_filter` on `wp/v2/tinta-docs`, and the same conditions for abilities: a database's rows found by their values, through the values table |
 | `Tinta\Docs\Page_Pulse` | `includes/docs/class-page-pulse.php` | When the open page last changed, over Heartbeat |
 | `Tinta\Docs\Private_Status` | `includes/docs/class-private-status.php` | Every page `private`; no "Private:" title prefix; trash restores to `private` |
 | `Tinta\Docs\Subtree_Trash` | `includes/docs/class-subtree-trash.php` | Cascade trash (`_tinta_trashed_with`), restore and delete, in steps for big subtrees; only admins delete for good |
@@ -62,6 +63,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Docs\Revisions` | `includes/docs/class-revisions.php` | Revision snapshots (one per author per 10 min), 10 kept; `snapshot()` saves one at once |
 | `Tinta\Docs\Tree` | `includes/docs/class-tree.php` | Reads the tree straight from `post_parent`: levels, branches, subtrees, ancestors, title search with `LIKE`, and which pages are databases; the tree generation |
 | `Tinta\Roles\Roles` | `includes/roles/class-roles.php` | Member and Viewer roles, caps; their names in the site's language wherever WordPress shows role names |
+| `Tinta\Roles\People` | `includes/roles/class-people.php` | Who can edit pages, by name: for mentions, people properties and abilities |
 | `Tinta\Workspace\Screen` | `includes/workspace/class-screen.php` | Workspace screen: block-editor setup, preloads, assets (§2); page edit/preview links and core's page screens lead to it; `tinta-fullscreen` body class for people in fullscreen mode |
 | `Tinta\Workspace\Settings` | `includes/workspace/class-settings.php` | `tinta_settings` (workspace mode, revisions, setup done, pages pinned for everyone) and core's `default_role` in `wp/v2/settings` |
 | `Tinta\Workspace\Public_Content` | `includes/workspace/class-public-content.php` | Counts what the site publishes (public post types, without WordPress's sample post and page while unedited): whether workspace mode starts on, and the warning beside its toggle |
@@ -89,7 +91,7 @@ The workspace is one admin screen, `admin.php?page=tinta&doc=ID`. Tinta's React 
 | `Tinta\Transfer\Exporter`, `Importer` | `includes/transfer/` | A page and its subpages as Markdown files in folders, and files as pages (below) |
 | `Tinta\Transfer\Markdown_File`, `Archive` | `includes/transfer/` | A page's file (icon and title as a heading, then content; reads front matter too), and zips, read in memory |
 | `Tinta\Rest\Export_Controller`, `Import_Controller` | `includes/rest/` | `GET tinta/v1/docs/{id}/export`, `POST tinta/v1/import` |
-| `Tinta\Abilities\Registry`, `Read_Abilities`, `Write_Abilities`, `Page_Data` | `includes/abilities/` | Abilities AI clients use to read and write pages, and how they describe a page (§5) |
+| `Tinta\Abilities\Registry`, `Read_Abilities`, `Write_Abilities`, `Page_Data`, `Database_Data` | `includes/abilities/` | Abilities AI clients use to read and write pages, and how they describe a page, a database's properties and a row's values (§5) |
 | `Tinta\Cache\Tree_Pulse` | `includes/cache/class-tree-pulse.php` | Tree generation over Heartbeat |
 | `Tinta\Sharing\Share` (0.6) | `includes/sharing/class-share.php` | Share/unshare a subtree; inherit on create and move |
 | `Tinta\Sharing\Public_View` (0.6) | `includes/sharing/class-public-view.php` | Public URL, minimal template, `noindex` |
@@ -117,7 +119,7 @@ Custom tables only as derived indexes: each is rebuilt from posts and meta, neve
 | option | `tinta_version` | Upgrade routines |
 | table | `{prefix}tinta_search` | Search index, per site: `post_id`, `title`, `body` (text without markup), FULLTEXT on `title` and on `title, body`. Private pages only; derived, rebuilt when its version changes |
 | option | `tinta_search_index` (autoload) | The search table's version, how far filling it got, whether it's full, and the shortest word the database indexes |
-| table | `{prefix}tinta_values` | Values index, per site: `post_id`, `database_id`, `property` (the property's key; 0 marks a row, with its position in `value_num`), `value_int`, `value_num`, `value_text` (the first 191 characters); keyed by database, property and value. Private rows only; derived, rebuilt when its version changes |
+| table | `{prefix}tinta_values` | Values index, per site: `post_id`, `database_id`, `property` (the property's key; 0 marks a row, with its position in `value_num`), `value_int`, `value_num`, `value_text` (whole: up to 2,000 characters); keyed by database, property and value. Private rows only; derived, rebuilt when its version changes |
 | option | `tinta_values_index` (autoload) | The values table's version, and the databases still being filled with how far each got |
 | core options | `blogname`, `site_icon` | Workspace name and icon |
 
@@ -162,6 +164,7 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 - Database values: the source is one JSON meta per row (`_tinta_values`); `{prefix}tinta_values` repeats them one row per value, so filtering, sorting and counting a database's rows reads one index. On 20,000 rows, filters and counts take 1–6 ms there, against 50–86 ms with a meta per property and `meta_query` (700 ms sorted by date) and 16–40 ms with taxonomies, which can't sort by value. Options and checkboxes go in `value_int` (checkboxes only when checked), multi-select options and people one row each, dates in `value_num` as `YYYYMMDDhhmm`, numbers in `value_num`, text in `value_text`.
 - Filling the values table works like the search table: 1,000 rows at a time, the first batch in the request, the rest in WP-Cron (`tinta_fill_values_index`). Changing a database's properties fills its part again; until that's done, `Values_Index::is_ready()` is false for it. Changing a property's type rewrites no meta: values are read by the type the property has now.
 - Sorting a database's rows: core's collection route pages and counts them, and `Row_Order` joins each row's value from the values table. Options sort by their place in the property (statuses by group first), people by name, a list by its first; rows without a value go last both ways, except unchecked checkboxes, and ties keep the tree's order. Rows the table doesn't have yet sort as rows without a value and are never left out. With 20,000 rows, a page of 50 takes 30–100 ms, against 20–40 ms in the tree's order.
+- Filtering a database's rows: `Row_Filter` turns each condition into an `IN` or `NOT IN` on the values table, all of them together, and one with several values holds for any of them. `is_not`, `does_not_contain` and `is_empty` also find rows without a value; a day covers all its times. Unlike a sort, a filter is refused (with a message) while the index is still filling the database, since rows would be missing. Measured on 20,000 rows, the query for a page of 50 with its total takes 1–30 ms, and about 70 ms for text inside text, which no index helps.
 - Trash: a page and up to 100 of its subpages move in the request; the rest go in WP-Cron runs of up to 20 s (`tinta_continue_subtree_trash`), deepest pages first so what's left stays connected. Restore goes top-down. Every page still goes through `wp_trash_post()` / `wp_untrash_post()`, so other plugins' hooks run.
 - The browser keeps only what it loaded: pages by ID and levels by parent. Checks that need a whole subtree (how deep it goes, how many pages it has) ask `tinta/v1/tree/{id}`.
 
@@ -189,7 +192,7 @@ Core only lets users with `read_private_tinta_docs` read a private post — in R
 
 | Endpoint | Used for |
 |---|---|
-| `wp/v2/tinta-docs` (+ `/autosaves`, `/revisions`) | Page CRUD, autosave, revisions, full-text search (`?search=&status=private`, Members and Admins); a row's values in `meta._tinta_values` (reads show the values that fit the properties now; writes are checked against the database, take options by id or name, and change only the values sent, null clearing one), a database's rows (`?parent=&status=private`, a page at a time, by `orderby=menu_order` or `title`, or by a property's id in `tinta_sort`, which needs the database alone in `parent` and gives a 400 for a property it doesn't have), a database's properties in `meta._tinta_database` (people who can edit the page send `properties`, in order; the server gives new ones their ids, and `null` turns it back into a page) |
+| `wp/v2/tinta-docs` (+ `/autosaves`, `/revisions`) | Page CRUD, autosave, revisions, full-text search (`?search=&status=private`, Members and Admins); a row's values in `meta._tinta_values` (reads show the values that fit the properties now; writes are checked against the database, take options by id or name, and change only the values sent, null clearing one), a database's rows (`?parent=&status=private`, a page at a time, by `orderby=menu_order` or `title`, or by a property's id in `tinta_sort`, and only those meeting every condition in `tinta_filter`, a list of `{property, operator, value}`; both need the database alone in `parent` and give a 400 that says what's valid), a database's properties in `meta._tinta_database` (people who can edit the page send `properties`, in order; the server gives new ones their ids, and `null` turns it back into a page) |
 | `wp/v2/comments?type=note` | Notes and replies |
 | `wp/v2/users` | People list, @mentions |
 | `wp/v2/users/me` + field `tinta_prefs` | Pinned, recent, expanded, emojis, fullscreen mode |
@@ -223,15 +226,16 @@ WordPress's Abilities API (`wp_register_ability()`) describes what a plugin can 
 
 | Ability | Does | Who |
 |---|---|---|
-| `tinta/get-tree` | Pages in tree order, whole or in parts (inside a page, some levels, 200 at a time), and the pages pinned for everyone | Viewers, Members, administrators |
-| `tinta/find-pages` | Pages by text, place and date, with path and excerpt | Viewers, Members, administrators |
-| `tinta/get-page` | A page as Markdown (or blocks), its place, its first 50 subpages and how many there are and, for people who can edit it, open notes | Viewers, Members, administrators |
-| `tinta/create-page` | A new page from Markdown | Members, administrators |
+| `tinta/get-tree` | Pages in tree order, whole or in parts (inside a page, some levels, 200 at a time), and the pages pinned for everyone; a database's rows are only counted, unless it's the page asked for | Viewers, Members, administrators |
+| `tinta/find-pages` | Pages by text, place and date, with path and excerpt; a database's rows also by their values (`where`), sorted by a property (`sort_by`) | Viewers, Members, administrators |
+| `tinta/get-page` | A page as Markdown (or blocks), its place, its first 50 subpages and how many there are and, for people who can edit it, open notes; for a database, its properties with their options, and the people they can name | Viewers, Members, administrators |
+| `tinta/create-page` | A new page from Markdown, with its values in a database | Members, administrators |
 | `tinta/append-to-page` | Markdown at the end of a page | Members, administrators |
-| `tinta/update-page` | Replaces title, icon or content; content goes through `Merger` | Members, administrators |
+| `tinta/update-page` | Replaces title, icon or content, and the values sent; content goes through `Merger` | Members, administrators |
 | `tinta/move-page` | A page to another place | Members, administrators |
 
 - They run as the person the client is signed in as, with the same capabilities, locks and depth limit as the editor: they call the classes the REST routes use. None deletes pages.
+- Databases go through the same abilities as pages, since a row is a page: a page in a database comes with its `values` wherever it's described, with the names of options and people. Values are set by option name or id and by user ID, never by email; one that doesn't fit is refused before anything is saved, with what's valid. Creating databases and changing their properties stays in the workspace.
 - `meta.public` opens them to REST (`wp-abilities/v1`) and to the MCP Adapter. `required_capabilities` is WordPress 7.2's, so it's left out on 7.1; the permission callbacks check everything on both.
 - `update-page` is idempotent but doesn't say so: core's run route takes abilities that are destructive and idempotent as `DELETE`, with the input in the URL, too short for a page.
 - The adapter passes on an error's message, not its code, so messages say what's wrong on their own.

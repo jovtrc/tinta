@@ -7,6 +7,7 @@
 
 namespace Tinta\Docs;
 
+use Tinta\Databases\Values;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -14,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Creates and changes pages outside the editor, for imports and abilities.
  * The same rules as in the workspace: pages are private, go last among their
- * siblings, and one that someone is editing isn't touched. Callers check
- * capabilities.
+ * siblings, and one that someone is editing isn't touched. Values are checked
+ * before anything is saved. Callers check capabilities.
  */
 final class Pages {
 
@@ -30,14 +31,15 @@ final class Pages {
 	/**
 	 * Creates a page.
 	 *
-	 * @param array{title: string, content?: string, icon?: string, parent?: int, order?: int} $page Page; its content is block markup.
+	 * @param array{title: string, content?: string, icon?: string, parent?: int, order?: int, values?: array<string, mixed>} $page Page; its content is block markup, and its values go by property id.
 	 * @return int|WP_Error Page ID.
 	 */
 	public function create( array $page ) {
 		$parent_id = $page['parent'] ?? 0;
 		$error     = $parent_id ? $this->post_type->parent_error( 0, $parent_id ) : null;
+		$values    = $error ?? Values::check( $parent_id, $page['values'] ?? array() );
 
-		return $error ?? wp_insert_post(
+		return is_wp_error( $values ) ? $values : wp_insert_post(
 			wp_slash(
 				array(
 					'post_type'    => Post_Type::NAME,
@@ -46,7 +48,12 @@ final class Pages {
 					'post_content' => $page['content'] ?? '',
 					'post_parent'  => $parent_id,
 					'menu_order'   => $page['order'] ?? $this->tree->next_order( $parent_id ),
-					'meta_input'   => array_filter( array( Post_Type::ICON_META => $page['icon'] ?? '' ) ),
+					'meta_input'   => array_filter(
+						array(
+							Post_Type::ICON_META => $page['icon'] ?? '',
+							Values::META         => Values::merged( $values ),
+						)
+					),
 				)
 			),
 			true
@@ -57,15 +64,15 @@ final class Pages {
 	 * Changes a page. The versions before and after both stay in its revisions,
 	 * since pages otherwise keep one per author every few minutes.
 	 *
-	 * @param int                                                    $page_id Page ID.
-	 * @param array{title?: string, content?: string, icon?: string} $changes What changes; content is block markup.
+	 * @param int                                                                                   $page_id Page ID.
+	 * @param array{title?: string, content?: string, icon?: string, values?: array<string, mixed>} $changes What changes; content is block markup, and null clears a value.
 	 * @return true|WP_Error
 	 */
 	public function update( int $page_id, array $changes ) {
-		$error = $this->lock_error( $page_id );
+		$values = $this->lock_error( $page_id ) ?? Values::check( (int) wp_get_post_parent_id( $page_id ), $changes['values'] ?? array() );
 
-		if ( $error ) {
-			return $error;
+		if ( is_wp_error( $values ) ) {
+			return $values;
 		}
 
 		Revisions::snapshot( $page_id );
@@ -87,6 +94,10 @@ final class Pages {
 
 		if ( isset( $changes['icon'] ) ) {
 			update_post_meta( $page_id, Post_Type::ICON_META, wp_slash( $changes['icon'] ) );
+		}
+
+		if ( $values ) {
+			update_post_meta( $page_id, Values::META, wp_slash( Values::merged( $values, $page_id ) ) );
 		}
 
 		Revisions::snapshot( $page_id );

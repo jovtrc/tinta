@@ -7,6 +7,7 @@
 
 namespace Tinta\Rest;
 
+use Tinta\Roles\People;
 use Tinta\Roles\Roles;
 use WP_Error;
 use WP_REST_Controller;
@@ -29,8 +30,6 @@ defined( 'ABSPATH' ) || exit;
  * activation email on multisite.
  */
 final class People_Controller extends WP_REST_Controller {
-
-	private const MAX = 200;
 
 	/**
 	 * Sets the route.
@@ -109,36 +108,18 @@ final class People_Controller extends WP_REST_Controller {
 	}
 
 	/**
-	 * People whose role can edit pages, by name; nobody when no role can (an
-	 * empty role list would match everyone).
+	 * People who can edit pages, by name, with their avatars.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
 	 */
 	public function get_items( $request ) {
-		$roles = $this->editing_roles();
-
-		if ( ! $roles ) {
-			return rest_ensure_response( array() );
-		}
-
-		$users = get_users(
-			array(
-				'role__in' => $roles,
-				'orderby'  => 'display_name',
-				'number'   => self::MAX,
-				'fields'   => array( 'ID', 'display_name' ),
-			)
-		);
-
 		return rest_ensure_response(
 			array_map(
-				static fn( object $user ): array => array(
-					'id'     => (int) $user->ID,
-					'name'   => (string) $user->display_name,
-					'avatar' => (string) get_avatar_url( (int) $user->ID, array( 'size' => 48 ) ),
+				static fn( array $person ): array => $person + array(
+					'avatar' => (string) get_avatar_url( $person['id'], array( 'size' => 48 ) ),
 				),
-				$users
+				People::editors()
 			)
 		);
 	}
@@ -326,19 +307,5 @@ final class People_Controller extends WP_REST_Controller {
 		}
 
 		return $this->add_additional_fields_schema( $this->schema );
-	}
-
-	/**
-	 * Roles on this site that can edit pages.
-	 *
-	 * @return string[]
-	 */
-	private function editing_roles(): array {
-		return array_keys(
-			array_filter(
-				wp_roles()->roles,
-				static fn( array $role ): bool => ! empty( $role['capabilities']['edit_tinta_docs'] )
-			)
-		);
 	}
 }

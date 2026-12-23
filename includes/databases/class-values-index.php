@@ -36,7 +36,7 @@ final class Values_Index {
 	/**
 	 * Version of the table's contents: a new one rebuilds it.
 	 */
-	private const VERSION = 1;
+	private const VERSION = 2;
 
 	/**
 	 * Rows read at once while filling the table.
@@ -54,11 +54,6 @@ final class Values_Index {
 	private const LOCK_OPTION = 'tinta_values_index_lock';
 
 	private const LOCK_SECONDS = 300;
-
-	/**
-	 * Longest text kept in the index, for sorting and filtering.
-	 */
-	private const TEXT_LENGTH = 191;
 
 	/**
 	 * Subpages core moves up a level, into a database, when their page is
@@ -109,7 +104,7 @@ final class Values_Index {
 				property smallint(5) unsigned NOT NULL,
 				value_int bigint(20) DEFAULT NULL,
 				value_num double DEFAULT NULL,
-				value_text varchar(191) DEFAULT NULL,
+				value_text varchar(2000) DEFAULT NULL,
 				KEY row_property (post_id,property),
 				KEY by_int (database_id,property,value_int,post_id),
 				KEY by_num (database_id,property,value_num,post_id),
@@ -417,19 +412,27 @@ final class Values_Index {
 		return match ( $type ) {
 			'status', 'select', 'checkbox' => array( array( (int) $value, null, null ) ),
 			'multi_select', 'person'       => array_map( static fn( int $id ): array => array( $id, null, null ), (array) $value ),
-			'date'                         => array( array( null, self::date_number( (string) $value ), null ) ),
+			'date'                         => array( array( null, self::date_range( (string) $value )[0], null ) ),
 			'number'                       => array( array( null, (float) $value, null ) ),
-			default                        => array( array( null, null, mb_substr( (string) $value, 0, self::TEXT_LENGTH ) ) ),
+			default                        => array( array( null, null, (string) $value ) ),
 		};
 	}
 
 	/**
-	 * A date as a number that sorts like it: 2026-12-31T14:30 is 202612311430.
+	 * The first and last numbers a date covers in the index, which sort like
+	 * dates: 2026-12-31T14:30 is only 202612311430, and 2026-12-31 the whole
+	 * day, from 202612310000 to 202612312359.
 	 *
 	 * @param string $date Date, with or without a time.
+	 * @return array{0: float, 1: float}
 	 */
-	private static function date_number( string $date ): float {
-		return (float) str_replace( array( '-', 'T', ':' ), '', strlen( $date ) > 10 ? $date : "{$date}T00:00" );
+	public static function date_range( string $date ): array {
+		$has_time = strlen( $date ) > 10;
+
+		return array_map(
+			static fn( string $time ): float => (float) str_replace( array( '-', 'T', ':' ), '', $has_time ? $date : $date . $time ),
+			array( 'T00:00', 'T23:59' )
+		);
 	}
 
 	/**

@@ -8,6 +8,7 @@ import {
 } from '@wordpress/e2e-test-utils-playwright';
 
 import {
+	createDatabase,
 	createPage,
 	deleteAllPages,
 	getPage,
@@ -18,7 +19,10 @@ import {
 interface PageSummary {
 	id: number;
 	path: string;
+	values?: Record< string, unknown >;
 }
+
+type Input = string | number | Input[] | { [ key: string ]: Input };
 
 test.beforeEach( async ( { requestUtils } ) => {
 	await setSetupDone( requestUtils, true );
@@ -59,6 +63,74 @@ test( 'finds, reads, creates, changes and moves pages', async ( {
 	expect( page.content.trim() ).toBe(
 		'## Today\n\n- We ship\n\nAgreed by **everyone**'
 	);
+} );
+
+test( 'adds a page to a database, changes its status and finds it by it', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[ { name: 'Status', type: 'status' } ],
+		[ { title: 'Write the docs', values: { status: 'Not started' } } ]
+	);
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+	const rows = page.getByRole( 'table', { name: 'Pages in “Tasks”' } );
+	await expect( rows.getByRole( 'cell' ) ).toHaveText( [ 'Not started' ] );
+
+	const { properties } = await readAbility< {
+		properties: Array< { id: string; options: Array< { name: string } > } >;
+	} >( requestUtils, 'get-page', { id: tasks } );
+	const [ status ] = properties;
+	expect( status.options.map( ( { name } ) => name ) ).toEqual( [
+		'Not started',
+		'In progress',
+		'Done',
+	] );
+
+	const login = await runAbility< PageSummary >(
+		requestUtils,
+		'create-page',
+		{
+			title: 'Fix the login',
+			parent: tasks,
+			values: { [ status.id ]: 'Not started' },
+		}
+	);
+	await runAbility( requestUtils, 'update-page', {
+		id: login.id,
+		values: { [ status.id ]: 'In progress' },
+	} );
+
+	const found = await readAbility< { total: number; pages: PageSummary[] } >(
+		requestUtils,
+		'find-pages',
+		{
+			inside: tasks,
+			where: [
+				{
+					property: status.id,
+					operator: 'is',
+					value: [ 'In progress', 'Done' ],
+				},
+			],
+		}
+	);
+	expect( found.total ).toBe( 1 );
+	expect( found.pages[ 0 ].id ).toBe( login.id );
+	expect( found.pages[ 0 ].values ).toEqual( { status: 'In progress' } );
+
+	await page.reload();
+	await expect( rows.getByRole( 'link' ) ).toHaveText( [
+		'Write the docs',
+		'Fix the login',
+	] );
+	await expect( rows.getByRole( 'cell' ) ).toHaveText( [
+		'Not started',
+		'In progress',
+	] );
 } );
 
 test( 'opens the latest version of a page changed while you were on another', async ( {
@@ -153,15 +225,24 @@ function runAbility< Result >(
 function readAbility< Result >(
 	requestUtils: RequestUtils,
 	name: string,
-	input: Record< string, string | number >
+	input: Input
 ) {
 	return requestUtils.rest< Result >( {
 		path: `/wp-abilities/v1/abilities/tinta/${ name }/run`,
-		params: Object.fromEntries(
-			Object.entries( input ).map( ( [ key, value ] ) => [
-				`input[${ key }]`,
-				value,
-			] )
-		),
+		params: Object.fromEntries( toParams( 'input', input ) ),
 	} );
+}
+
+/**
+ * An ability's input as URL parameters, like `input[where][0][property]`.
+ *
+ * @param name  Parameter name.
+ * @param value Its value.
+ */
+function toParams( name: string, value: Input ): [ string, string | number ][] {
+	return typeof value === 'object'
+		? Object.entries( value ).flatMap( ( [ key, item ] ) =>
+				toParams( `${ name }[${ key }]`, item )
+			)
+		: [ [ name, value ] ];
 }

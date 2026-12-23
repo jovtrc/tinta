@@ -7,6 +7,7 @@
 
 namespace Tinta\Abilities;
 
+use Tinta\Databases\Schema;
 use Tinta\Docs\Last_Editor;
 use Tinta\Docs\Post_Type;
 use Tinta\Docs\Tree;
@@ -37,7 +38,8 @@ final class Page_Data {
 	public function __construct( private Tree $tree, private Converter $converter ) {}
 
 	/**
-	 * What identifies a page: title, icon, where it is, link and last change.
+	 * What identifies a page: title, icon, where it is, link and last change,
+	 * whether it's a database and, in one, its values.
 	 *
 	 * @param int $page_id Page ID.
 	 * @return array<string, mixed>
@@ -50,23 +52,26 @@ final class Page_Data {
 			'path'     => $this->path( $page_id ),
 			'modified' => (string) get_post_modified_time( 'Y-m-d\TH:i:s\Z', true, $page_id ),
 			'url'      => Screen::url( $page_id ),
-		);
+			'database' => Schema::is_database( $page_id ),
+		) + Database_Data::values( $page_id );
 	}
 
 	/**
-	 * Loads pages, their meta and the pages they're inside into the cache in a
-	 * few queries, so describing each one doesn't cost queries of its own.
+	 * Loads pages, the pages they're inside, their meta and the people their
+	 * values name into the cache in a few queries, so describing each one
+	 * doesn't cost queries of its own.
 	 *
 	 * @param int[] $ids Page IDs.
 	 */
 	public function prime( array $ids ): void {
-		$with_meta = true;
+		$level_ids = $ids;
 
-		for ( $level = 0; $ids && $level <= Post_Type::MAX_DEPTH; $level++ ) {
-			_prime_post_caches( $ids, false, $with_meta );
-			$with_meta = false;
-			$ids       = array_diff( array_unique( array_map( static fn( int $id ): int => (int) get_post_field( 'post_parent', $id ), $ids ) ), array( 0 ) );
+		for ( $level = 0; $level_ids && $level <= Post_Type::MAX_DEPTH; $level++ ) {
+			_prime_post_caches( $level_ids, false );
+			$level_ids = array_diff( array_unique( array_map( static fn( int $id ): int => (int) get_post_field( 'post_parent', $id ), $level_ids ) ), array( 0 ) );
 		}
+
+		Database_Data::prime_people( $ids );
 	}
 
 	/**
@@ -98,7 +103,11 @@ final class Page_Data {
 				'type'        => 'string',
 				'description' => __( 'Link to the page in the workspace.', 'tinta' ),
 			),
-		);
+			'database' => array(
+				'type'        => 'boolean',
+				'description' => __( 'Whether it’s a database: its subpages share properties, like status or due date, and each has its own values.', 'tinta' ),
+			),
+		) + Database_Data::values_schema();
 	}
 
 	/**

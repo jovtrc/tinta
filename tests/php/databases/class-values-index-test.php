@@ -94,7 +94,7 @@ final class Values_Index_Test extends WP_UnitTestCase {
 				array( 2, 5, null, null ),
 				array( 3, null, 202612311430.0, null ),
 				array( 4, null, 3.5, null ),
-				array( 6, null, null, str_repeat( 'é', 191 ) ),
+				array( 6, null, null, str_repeat( 'é', 200 ) ),
 			),
 			$this->index_of( $row_id )
 		);

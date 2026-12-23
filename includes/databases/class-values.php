@@ -380,7 +380,7 @@ final class Values {
 	 * @param string                  $id         Property id sent.
 	 * @param array<string, Property> $properties Properties by id.
 	 */
-	private static function unknown_property( string $id, array $properties ): WP_Error {
+	public static function unknown_property( string $id, array $properties ): WP_Error {
 		$valid = array_map( static fn( array $property ): string => "{$property['id']} ({$property['name']})", $properties );
 
 		return self::error(
@@ -424,13 +424,14 @@ final class Values {
 	}
 
 	/**
-	 * Checked values over the stored ones, without the ones cleared.
+	 * Checked values over the stored ones, without the ones cleared: what a
+	 * page keeps in its meta.
 	 *
 	 * @param array<string, mixed> $changes Checked values by property id; null clears one.
 	 * @param int                  $page_id Page ID, or 0 for a new page.
 	 * @return array<string, mixed>
 	 */
-	private static function merged( array $changes, int $page_id ): array {
+	public static function merged( array $changes, int $page_id = 0 ): array {
 		$stored = $page_id ? self::stored( $page_id ) : array();
 
 		return array_filter( $changes + $stored, static fn( $value ): bool => null !== $value );

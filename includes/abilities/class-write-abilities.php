@@ -88,6 +88,7 @@ final class Write_Abilities {
 				'icon'    => $input['icon'] ?? '',
 				'parent'  => $parent_id,
 				'content' => $this->converter->to_blocks( $input['content'] ?? '' ),
+				'values'  => $input['values'] ?? array(),
 			)
 		);
 
@@ -115,7 +116,7 @@ final class Write_Abilities {
 	}
 
 	/**
-	 * Replaces a page's title, icon or content.
+	 * Replaces a page's title, icon or content, and some of its values.
 	 *
 	 * @param array<string, mixed> $input Input.
 	 * @return array<string, mixed>|WP_Error
@@ -130,8 +131,9 @@ final class Write_Abilities {
 		$changes = array_intersect_key(
 			$input,
 			array(
-				'title' => true,
-				'icon'  => true,
+				'title'  => true,
+				'icon'   => true,
+				'values' => true,
 			)
 		);
 
@@ -166,8 +168,8 @@ final class Write_Abilities {
 	/**
 	 * Saves changes to a page.
 	 *
-	 * @param int                                                    $page_id Page ID.
-	 * @param array{title?: string, content?: string, icon?: string} $changes Changes.
+	 * @param int                                                                                   $page_id Page ID.
+	 * @param array{title?: string, content?: string, icon?: string, values?: array<string, mixed>} $changes Changes.
 	 * @return array<string, mixed>|WP_Error
 	 */
 	private function save( int $page_id, array $changes ) {
@@ -201,7 +203,7 @@ final class Write_Abilities {
 	private function create_page_definition(): array {
 		return array(
 			'label'            => __( 'Create a page', 'tinta' ),
-			'description'      => __( 'Creates a page in the Tinta workspace (the team’s wiki), from Markdown. Look at tinta/get-tree or tinta/find-pages first, to find the right place and avoid a page that already exists.', 'tinta' ),
+			'description'      => __( 'Creates a page in the Tinta workspace (the team’s wiki), from Markdown. Look at tinta/get-tree or tinta/find-pages first, to find the right place and avoid a page that already exists. To add to a database, like a task to a task list, give its ID as parent and the page’s values.', 'tinta' ),
 			'execute_callback' => array( $this, 'create_page' ),
 			'annotations'      => self::annotations( false, false ),
 			'input_schema'     => self::input_schema(
@@ -217,6 +219,7 @@ final class Write_Abilities {
 					),
 					'position' => self::position_schema(),
 					'content'  => self::content_schema(),
+					'values'   => Database_Data::input_schema(),
 				)
 			),
 		);
@@ -253,7 +256,7 @@ final class Write_Abilities {
 	private function update_page_definition(): array {
 		return array(
 			'label'            => __( 'Change a page', 'tinta' ),
-			'description'      => __( 'Replaces a page’s title, icon or content; what you leave out stays. New content replaces all of the page’s content, so read the page first with tinta/get-page and send it whole, with your changes. The previous version stays in the page’s revisions.', 'tinta' ),
+			'description'      => __( 'Replaces a page’s title, icon or content, or changes some of its values in a database, like moving a task to another status; what you leave out stays. New content replaces all of the page’s content, so read the page first with tinta/get-page and send it whole, with your changes. The previous version stays in the page’s revisions.', 'tinta' ),
 			'execute_callback' => array( $this, 'update_page' ),
 			'annotations'      => self::annotations( true, false ),
 			'input_schema'     => array( 'minProperties' => 2 ) + self::input_schema(
@@ -263,6 +266,7 @@ final class Write_Abilities {
 					'title'   => self::title_schema(),
 					'icon'    => self::icon_schema(),
 					'content' => self::content_schema(),
+					'values'  => Database_Data::input_schema(),
 				)
 			),
 		);

@@ -102,13 +102,30 @@ final class Row_Order {
 		$orderby   = $args['orderby'] ?? '';
 
 		if ( $property && Values_Index::exists() ) {
-			$args['orderby']     = self::POSITION;
-			$args[ self::PARAM ] = array( self::database_id( $request ), $property, $direction );
-		} elseif ( 'menu_order' === $orderby || 'title' === $orderby ) {
+			return self::query_args( self::database_id( $request ), $property, $direction ) + $args;
+		}
+
+		if ( 'menu_order' === $orderby || 'title' === $orderby ) {
 			$args['orderby'] = array( $orderby => $direction ) + self::POSITION;
 		}
 
 		return $args;
+	}
+
+	/**
+	 * The `WP_Query` arguments that sort a database's rows by a property.
+	 *
+	 * @param int    $database_id Database page ID.
+	 * @param array  $property    Property.
+	 * @phpstan-param Property $property
+	 * @param string $direction   ASC or DESC.
+	 * @return array<string, mixed>
+	 */
+	public static function query_args( int $database_id, array $property, string $direction ): array {
+		return array(
+			'orderby'   => self::POSITION,
+			self::PARAM => array( $database_id, $property, $direction ),
+		);
 	}
 
 	/**
@@ -155,7 +172,7 @@ final class Row_Order {
 	 *
 	 * @param WP_REST_Request $request Request.
 	 */
-	private static function database_id( WP_REST_Request $request ): int {
+	public static function database_id( WP_REST_Request $request ): int {
 		$parents = wp_parse_id_list( $request['parent'] ?? array() );
 
 		return 1 === count( $parents ) ? $parents[0] : 0;
@@ -175,7 +192,7 @@ final class Row_Order {
 			'person'                           => self::place_sql( self::people_ids( $database_id, $property['key'] ) ),
 			'date', 'number'                   => 'value_num',
 			'checkbox'                         => 'value_int',
-			default                            => 'value_text',
+			default                            => 'SUBSTR(value_text, 1, 191)',
 		};
 
 		return sprintf(
