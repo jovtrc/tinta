@@ -128,6 +128,42 @@ test.describe( 'Accessibility', () => {
 		await expectAccessible( page, [ WORKSPACE, POPOVER ] );
 	} );
 
+	test( 'a board', async ( { admin, page, requestUtils } ) => {
+		const tasks = await createDatabase(
+			requestUtils,
+			'Tasks',
+			[
+				{ name: 'Status', type: 'status' },
+				{ name: 'Estimate', type: 'number' },
+			],
+			[ { title: 'Fix the login', values: { estimate: 3 } } ]
+		);
+		await requestUtils.rest( {
+			method: 'POST',
+			path: `/wp/v2/tinta-docs/${ tasks }`,
+			data: {
+				meta: {
+					_tinta_views: {
+						default: {
+							name: 'All pages',
+							layout: 'board',
+							group_by: 'status',
+						},
+					},
+				},
+			},
+		} );
+		await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+		await page
+			.getByRole( 'button', { name: 'Move “Fix the login”' } )
+			.click();
+		await expect(
+			page.getByRole( 'menuitemradio', { name: 'Done' } )
+		).toBeVisible();
+
+		await expectAccessible( page, [ WORKSPACE, POPOVER ] );
+	} );
+
 	test( 'the page menu and its dialogs', async ( {
 		admin,
 		page,

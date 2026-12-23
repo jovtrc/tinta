@@ -59,9 +59,15 @@ export interface Sort {
 	order: 'asc' | 'desc';
 }
 
+export type Layout = 'table' | 'board';
+
+/**
+ * `group_by` is the property a board's columns come from.
+ */
 export interface View {
 	name: string;
-	layout: 'table';
+	layout: Layout;
+	group_by?: string;
 	filters: Condition[];
 	sort?: Sort;
 }
@@ -166,6 +172,17 @@ export function viewsOf( meta?: object ): Record< string, View > {
 }
 
 /**
+ * The properties a board can group pages by: a page has one option of each.
+ *
+ * @param properties The database's properties.
+ */
+export function groupingProperties( properties: Property[] ): Property[] {
+	return properties.filter( ( { type } ) =>
+		[ 'status', 'select' ].includes( type )
+	);
+}
+
+/**
  * A new condition on a property: complete when its type has a natural value
  * to start from.
  *
@@ -212,17 +229,22 @@ export function complete( filters: Condition[] ): Condition[] {
 
 /**
  * A view without what no longer fits the properties: they can change after
- * it was saved.
+ * it was saved. A board whose property is gone shows as a table.
  *
  * @param view       View.
  * @param properties The database's properties.
  */
 export function fitting( view: View, properties: Property[] ): View {
 	const byId = new Map( properties.map( ( item ) => [ item.id, item ] ) );
-	const { sort, ...rest } = view;
+	const { sort, group_by: groupBy, name, layout } = view;
+	const isBoard =
+		layout === 'board' &&
+		groupingProperties( properties ).some( ( { id } ) => id === groupBy );
 
 	return {
-		...rest,
+		name,
+		layout: isBoard ? 'board' : 'table',
+		...( isBoard && { group_by: groupBy } ),
 		filters: view.filters.flatMap( ( condition ) => {
 			const property = byId.get( condition.property );
 

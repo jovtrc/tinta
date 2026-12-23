@@ -97,6 +97,28 @@ final class Views_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A board keeps the property its columns come from; a table has none.
+	 */
+	public function test_saves_boards(): void {
+		$board = array(
+			'name'     => 'Board',
+			'layout'   => 'board',
+			'group_by' => 'status',
+		);
+
+		$views = $this->views(
+			$this->save(
+				array(
+					'board' => $board,
+					'table' => array( 'layout' => 'table' ) + $board,
+				)
+			)
+		);
+		$this->assertSame( $board + array( 'filters' => array() ), array_merge( $board, $views['board'] ) );
+		$this->assertArrayNotHasKey( 'group_by', $views['table'] );
+	}
+
+	/**
 	 * A write changes only the views it sends, and null deletes one.
 	 */
 	public function test_changes_one_view_at_a_time(): void {
@@ -170,6 +192,13 @@ final class Views_Test extends WP_UnitTestCase {
 		return array(
 			'no name'            => array( array( 'name' => ' ' ) ),
 			'unknown layout'     => array( array( 'layout' => 'gallery' ) ),
+			'board of nothing'   => array( array( 'layout' => 'board' ) ),
+			'board by a date'    => array(
+				array(
+					'layout'   => 'board',
+					'group_by' => 'due',
+				),
+			),
 			'unknown property'   => array( $filter( 'priority', 'High' ) ),
 			'unknown option'     => array( $filter( 'status', 9 ) ),
 			'no value'           => array( $filter( 'status', array() ) ),

@@ -16,18 +16,19 @@ use WP_REST_Response;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The views people save on a database: a name, the filters and the sort, for
- * everyone who opens it. They're kept in the page's `_tinta_views` meta, by
- * id, which the client makes up. Core's REST routes read and write them as
- * they do a row's values: a write changes only the views sent, and null
- * deletes one, so two people saving at once don't undo each other.
+ * The views people save on a database: a name, a table or a board grouped by
+ * a property, the filters and the sort, for everyone who opens it. They're
+ * kept in the page's `_tinta_views` meta, by id, which the client makes up.
+ * Core's REST routes read and write them as they do a row's values: a write
+ * changes only the views sent, and null deletes one, so two people saving at
+ * once don't undo each other.
  *
  * Views are checked when saved. Changing the properties later doesn't rewrite
  * them: whoever shows a view leaves out what no longer fits.
  *
  * @phpstan-import-type Property from Schema
  * @phpstan-import-type Definition from Schema
- * @phpstan-type View array{name: string, layout: string, filters: list<array{property: string, operator: string, value: list<int|float|bool|string>}>, sort?: array{by: string, order: string}}
+ * @phpstan-type View array{name: string, layout: string, group_by?: string, filters: list<array{property: string, operator: string, value: list<int|float|bool|string>}>, sort?: array{by: string, order: string}}
  */
 final class Views {
 
@@ -39,7 +40,12 @@ final class Views {
 	 */
 	public const ID_PATTERN = '^[a-z][a-z0-9]{0,31}$';
 
-	private const LAYOUTS = array( 'table' );
+	private const LAYOUTS = array( 'table', 'board' );
+
+	/**
+	 * Types of property a board can group pages by.
+	 */
+	private const GROUPING_TYPES = array( 'status', 'select' );
 
 	private const MAX_VIEWS = 50;
 
@@ -189,16 +195,22 @@ final class Views {
 		$properties = Schema::by_id( $schema );
 		$conditions = Row_Filter::conditions( $properties, $sent['filters'] ?? array() );
 		$sort       = $sent['sort'] ?? null;
+		$is_board   = 'board' === ( $sent['layout'] ?? '' );
+		$group_by   = $sent['group_by'] ?? '';
 
 		if ( is_wp_error( $conditions ) ) {
 			return $conditions;
+		}
+
+		if ( $is_board && ! in_array( $properties[ $group_by ]['type'] ?? '', self::GROUPING_TYPES, true ) ) {
+			return self::error( __( 'A board groups pages by a status or a select property.', 'tinta' ) );
 		}
 
 		if ( $sort && 'title' !== $sort['by'] && ! isset( $properties[ $sort['by'] ] ) ) {
 			return Values::unknown_property( $sort['by'], $properties );
 		}
 
-		return array(
+		$view = array(
 			'name'    => $name,
 			'layout'  => $sent['layout'] ?? 'table',
 			'filters' => array_map(
@@ -209,7 +221,17 @@ final class Views {
 				),
 				$conditions
 			),
-		) + ( $sort ? array( 'sort' => $sort ) : array() );
+		);
+
+		if ( $is_board ) {
+			$view['group_by'] = $group_by;
+		}
+
+		if ( $sort ) {
+			$view['sort'] = $sort;
+		}
+
+		return $view;
 	}
 
 	/**
@@ -226,16 +248,17 @@ final class Views {
 					'type'                 => array( 'object', 'null' ),
 					'additionalProperties' => false,
 					'properties'           => array(
-						'name'    => array(
+						'name'     => array(
 							'type'     => 'string',
 							'required' => true,
 						),
-						'layout'  => array(
+						'layout'   => array(
 							'type' => 'string',
 							'enum' => self::LAYOUTS,
 						),
-						'filters' => Row_Filter::schema(),
-						'sort'    => array(
+						'group_by' => array( 'type' => 'string' ),
+						'filters'  => Row_Filter::schema(),
+						'sort'     => array(
 							'type'                 => 'object',
 							'additionalProperties' => false,
 							'properties'           => array(

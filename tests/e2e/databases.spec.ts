@@ -459,9 +459,9 @@ test( 'renames and deletes a view', async ( { admin, page, requestUtils } ) => {
 
 	await views.getByRole( 'button', { name: 'Mine' } ).click();
 	await options.click();
-	await page.getByRole( 'menuitem', { name: 'Rename view' } ).click();
+	await page.getByRole( 'menuitem', { name: 'Edit view' } ).click();
 	await page.getByRole( 'textbox', { name: 'Name' } ).fill( 'Ours' );
-	await page.getByRole( 'button', { name: 'Rename' } ).click();
+	await page.getByRole( 'button', { name: 'Save', exact: true } ).click();
 	const ours = views.getByRole( 'button', { name: 'Ours' } );
 	await expect( ours ).toHaveAttribute( 'aria-current', 'true' );
 
@@ -521,4 +521,152 @@ test( 'lets viewers filter without saving', async ( {
 		page.getByRole( 'button', { name: 'New view' } )
 	).toHaveCount( 0 );
 	await context.close();
+} );
+
+test( 'moves cards between the columns of a board', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[
+			{ name: 'Status', type: 'status' },
+			{ name: 'Estimate', type: 'number' },
+		],
+		[
+			{ title: 'Fix the login', values: { estimate: 3 } },
+			{ title: 'Write the docs', values: { status: 'Not started' } },
+			{ title: 'Plan the launch', values: { status: 'Done' } },
+		]
+	);
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+
+	await page.getByRole( 'button', { name: 'New view' } ).click();
+	await page.getByRole( 'textbox', { name: 'Name' } ).fill( 'Board' );
+	await page
+		.getByRole( 'combobox', { name: 'Layout' } )
+		.selectOption( 'board' );
+	await page.getByRole( 'button', { name: 'Create' } ).click();
+
+	const column = ( name: string ) =>
+		page
+			.getByRole( 'group', { name: 'Pages in “Tasks”' } )
+			.getByRole( 'region', { name } );
+	const cards = ( name: string ) => column( name ).getByRole( 'link' );
+	const values = async () => {
+		const rows = await requestUtils.rest<
+			Array< { title: { raw: string }; meta: DatabaseMeta } >
+		>( {
+			path: '/wp/v2/tinta-docs',
+			params: { parent: tasks, status: 'private', context: 'edit' },
+		} );
+
+		return Object.fromEntries(
+			rows.map( ( { title, meta } ) => [
+				title.raw,
+				meta._tinta_values.status ?? null,
+			] )
+		);
+	};
+	await expect( cards( 'No Status' ) ).toHaveText( [ 'Fix the login' ] );
+	await expect( cards( 'Not started' ) ).toHaveText( [ 'Write the docs' ] );
+	await expect( cards( 'In progress' ) ).toHaveCount( 0 );
+	await column( 'Done' ).scrollIntoViewIfNeeded();
+	await expect( cards( 'Done' ) ).toHaveText( [ 'Plan the launch' ] );
+
+	await page.getByRole( 'button', { name: 'Move “Fix the login”' } ).click();
+	await page.getByRole( 'menuitemradio', { name: 'In progress' } ).click();
+	await expect( cards( 'In progress' ) ).toHaveText( [ 'Fix the login' ] );
+	await expect( cards( 'In progress' ) ).toBeFocused();
+	await expect( cards( 'No Status' ) ).toHaveCount( 0 );
+	await expect( column( 'In progress' ).getByRole( 'heading' ) ).toHaveText(
+		'In progress1'
+	);
+
+	const from = ( await cards( 'Not started' ).boundingBox() )!;
+	const to = ( await column( 'In progress' ).boundingBox() )!;
+	await page.mouse.move( from.x + 20, from.y + 10 );
+	await page.mouse.down();
+	await page.mouse.move( from.x + 40, from.y + 20, { steps: 5 } );
+	await page.mouse.move( to.x + 100, to.y + 100, { steps: 10 } );
+	await page.mouse.up();
+	await expect( cards( 'Not started' ) ).toHaveCount( 0 );
+	await expect( cards( 'In progress' ) ).toHaveText( [
+		'Fix the login',
+		'Write the docs',
+	] );
+	await expect.poll( values ).toEqual( {
+		'Fix the login': 2,
+		'Write the docs': 2,
+		'Plan the launch': 3,
+	} );
+
+	const login = Number(
+		new URL(
+			( await cards( 'In progress' ).first().getAttribute( 'href' ) )!,
+			page.url()
+		).searchParams.get( 'doc' )
+	);
+	await requestUtils.rest( {
+		method: 'POST',
+		path: `/wp/v2/tinta-docs/${ login }`,
+		data: { meta: { _tinta_values: { status: 'Not started' } } },
+	} );
+	await page.getByRole( 'button', { name: 'Move “Write the docs”' } ).click();
+	await page.getByRole( 'menuitemradio', { name: 'Not started' } ).click();
+	await expect( cards( 'In progress' ) ).toHaveCount( 0 );
+	await expect( cards( 'Not started' ) ).toHaveText( [
+		'Fix the login',
+		'Write the docs',
+	] );
+
+	await page.getByRole( 'button', { name: 'Sort', exact: true } ).click();
+	await page.getByRole( 'menuitemradio', { name: 'Title' } ).click();
+	await page.getByRole( 'menuitemradio', { name: 'Descending' } ).click();
+	await expect( cards( 'Not started' ) ).toHaveText( [
+		'Write the docs',
+		'Fix the login',
+	] );
+} );
+
+test( 'loads the cards of a column a part at a time', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	const titles = Array.from(
+		{ length: 21 },
+		( _, index ) => `Task ${ String( index + 1 ).padStart( 2, '0' ) }`
+	);
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[ { name: 'Status', type: 'status' } ],
+		titles.map( ( title ) => ( { title } ) )
+	);
+	await requestUtils.rest( {
+		method: 'POST',
+		path: `/wp/v2/tinta-docs/${ tasks }`,
+		data: {
+			meta: {
+				_tinta_views: {
+					default: {
+						name: 'All pages',
+						layout: 'board',
+						group_by: 'status',
+					},
+				},
+			},
+		},
+	} );
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+
+	const cards = page
+		.getByRole( 'region', { name: 'No Status' } )
+		.getByRole( 'link' );
+	await expect( cards ).toHaveText( titles.slice( 0, 20 ) );
+	await page.getByRole( 'button', { name: 'Show 1 more page' } ).click();
+	await expect( cards ).toHaveText( titles );
 } );

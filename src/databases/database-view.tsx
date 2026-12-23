@@ -23,6 +23,7 @@ import { Breadcrumbs } from '../editor/breadcrumbs';
 import { EmojiPicker } from '../editor/emoji-picker';
 import { LoadingPage } from '../editor/page-message';
 import { ICON_META } from '../editor/page-header';
+import { DatabaseBoard } from './database-board';
 import { DatabaseTable } from './database-table';
 import { SavedRowFields } from './row-fields';
 import type { Property } from './schema';
@@ -129,6 +130,9 @@ function DatabasePages( {
 } ) {
 	const current = useView( pageId, properties );
 	const createPage = useCreatePage( navigateTo );
+	const groupedBy = properties.find(
+		( { id } ) => id === current.view.group_by
+	);
 
 	return (
 		<>
@@ -137,12 +141,23 @@ function DatabasePages( {
 				properties={ properties }
 				onNewPage={ () => createPage( pageId ) }
 			/>
-			<DatabaseTable
-				pageId={ pageId }
-				title={ title }
-				properties={ properties }
-				current={ current }
-			/>
+			{ groupedBy ? (
+				<DatabaseBoard
+					key={ `${ current.id }/${ groupedBy.id }` }
+					pageId={ pageId }
+					title={ title }
+					properties={ properties }
+					view={ current.view }
+					groupedBy={ groupedBy }
+				/>
+			) : (
+				<DatabaseTable
+					pageId={ pageId }
+					title={ title }
+					properties={ properties }
+					current={ current }
+				/>
+			) }
 		</>
 	);
 }

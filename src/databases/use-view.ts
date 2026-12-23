@@ -26,6 +26,11 @@ import {
 	type View,
 } from './views';
 
+/**
+ * What a view is besides its filters and sort.
+ */
+export type ViewSettings = Pick< View, 'name' | 'layout' | 'group_by' >;
+
 export interface OpenView {
 	views: Record< string, View >;
 	id: string;
@@ -38,8 +43,8 @@ export interface OpenView {
 	setPage: ( page: number ) => void;
 	reset: () => void;
 	save: () => Promise< void >;
-	create: ( name: string ) => Promise< void >;
-	rename: ( name: string ) => Promise< void >;
+	create: ( settings: ViewSettings ) => Promise< void >;
+	edit: ( settings: ViewSettings ) => Promise< void >;
 	remove: () => Promise< void >;
 }
 
@@ -136,19 +141,19 @@ export function useView(
 				await write( id, onScreen );
 				setViewDraft( draftKey, null );
 			} ),
-		create: ( name ) =>
+		create: ( settings ) =>
 			attempt( async () => {
 				const newId = `v${ Math.random().toString( 36 ).slice( 2, 12 ) }`;
-				await write( newId, { ...onScreen, name } );
+				await write( newId, { ...onScreen, ...settings } );
 				setViewDraft( draftKey, null );
 				openView( databaseId, newId );
 			} ),
-		rename: ( name ) =>
+		edit: ( settings ) =>
 			attempt( () =>
 				write( id, {
 					...saved,
 					filters: complete( saved.filters ),
-					name,
+					...settings,
 				} )
 			),
 		remove: () =>

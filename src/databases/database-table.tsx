@@ -7,7 +7,6 @@
  */
 import { Button, Spinner } from '@wordpress/components';
 import { useEffect, useRef } from '@wordpress/element';
-import { decodeEntities } from '@wordpress/html-entities';
 import { __, isRTL, sprintf } from '@wordpress/i18n';
 import {
 	arrowDown,
@@ -15,14 +14,11 @@ import {
 	chevronLeft,
 	chevronRight,
 } from '@wordpress/icons';
-import type { MouseEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
-import { pageUrl } from '../app/config';
-import { PageIcon } from '../app/page-icon';
-import { navigateTo } from '../app/use-page-route';
-import { ICON_META } from '../editor/page-header';
 import { PropertyValue } from './row-properties';
-import { definitionOf, valuesOf, type Property } from './schema';
+import { RowTitle } from './row-title';
+import { valuesOf, type Property } from './schema';
 import { usePeople, type Person } from './use-people';
 import { ROWS_PER_PAGE, useRows, type Row } from './use-rows';
 import type { OpenView } from './use-view';
@@ -50,7 +46,7 @@ export function DatabaseTable( {
 } ) {
 	const { view, page, setPage, setSort } = current;
 	const top = useRef< HTMLDivElement >( null );
-	const { shown, isLoading, hasFailed } = useRows( pageId, view, page );
+	const { shown, isLoading, hasFailed } = useRows( pageId, view, [ page ] );
 	const isFiltered = complete( view.filters ).length > 0;
 	const isPageGone = hasFailed && page > 1;
 	const people = usePeople(
@@ -214,35 +210,11 @@ function TableRow( {
 	people: Person[];
 } ) {
 	const values = valuesOf( row.meta );
-	const open = ( event: MouseEvent ) => {
-		if ( event.button === 0 && ! event.metaKey && ! event.ctrlKey ) {
-			event.preventDefault();
-			navigateTo( row.id );
-		}
-	};
 
 	return (
 		<tr>
 			<th scope="row">
-				<a
-					className="tinta-table__title"
-					href={ pageUrl( row.id ) }
-					onClick={ open }
-				>
-					<span className="tinta-table__icon" aria-hidden="true">
-						<PageIcon
-							page={ {
-								icon: String( row.meta[ ICON_META ] ?? '' ),
-								database: !! definitionOf( row.meta ),
-							} }
-						/>
-					</span>
-					<span>
-						{ decodeEntities(
-							row.title.raw ?? row.title.rendered
-						) || __( 'Untitled', 'tinta' ) }
-					</span>
-				</a>
+				<RowTitle row={ row } />
 			</th>
 			{ properties.map( ( property ) => {
 				const value = values[ property.id ?? '' ] ?? null;
