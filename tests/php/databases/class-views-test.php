@@ -73,12 +73,12 @@ final class Views_Test extends WP_UnitTestCase {
 		$response = $this->save( array( 'open' => self::OPEN ) );
 		$this->assertSame( 200, $response->get_status() );
 
-		$views = $this->views( $this->save( array( 'all' => array( 'name' => ' All <b>pages</b> ' ) ) ) );
+		$views = $this->views( $this->save( array( 'all' => array( 'name' => " Under <1h,\n 100%25 " ) ) ) );
 		$this->assertSame( array( 'open', 'all' ), array_keys( $views ) );
 		$this->assertSame( self::OPEN, $views['open'] );
 		$this->assertSame(
 			array(
-				'name'    => 'All pages',
+				'name'    => 'Under <1h, 100%25',
 				'layout'  => 'table',
 				'filters' => array(),
 			),

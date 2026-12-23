@@ -397,12 +397,12 @@ final class Schema {
 	}
 
 	/**
-	 * A name as typed, without markup or extra spaces.
+	 * A name as typed, on one line.
 	 *
 	 * @param mixed $name Name sent.
 	 */
 	private static function name( mixed $name ): string {
-		return is_string( $name ) ? mb_substr( sanitize_text_field( $name ), 0, self::MAX_NAME ) : '';
+		return is_string( $name ) ? mb_substr( Plain_Text::line( $name ), 0, self::MAX_NAME ) : '';
 	}
 
 	/**

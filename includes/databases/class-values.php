@@ -326,7 +326,7 @@ final class Values {
 	}
 
 	/**
-	 * Plain text.
+	 * Plain text, as typed.
 	 *
 	 * @param array $property Property.
 	 * @phpstan-param Property $property
@@ -337,7 +337,7 @@ final class Values {
 			return self::invalid( $property, __( 'text', 'tinta' ) );
 		}
 
-		$text = sanitize_textarea_field( $value );
+		$text = Plain_Text::lines( $value );
 
 		if ( mb_strlen( $text ) > self::MAX_TEXT ) {
 			/* translators: 1: property name, 2: most characters. */

@@ -93,7 +93,7 @@ final class Values_Test extends WP_UnitTestCase {
 				'due'      => '2026-12-31T14:30',
 				'estimate' => 3.5,
 				'urgent'   => false,
-				'notes'    => 'Ship it',
+				'notes'    => "Ship\nit",
 			),
 			$this->check(
 				array(
@@ -104,7 +104,7 @@ final class Values_Test extends WP_UnitTestCase {
 					'due'      => '2026-12-31T14:30',
 					'estimate' => '3.5',
 					'urgent'   => false,
-					'notes'    => '<b>Ship</b> it',
+					'notes'    => " Ship\nit ",
 				)
 			)
 		);
@@ -121,6 +121,46 @@ final class Values_Test extends WP_UnitTestCase {
 					'notes' => '   ',
 				)
 			)
+		);
+	}
+
+	/**
+	 * Text stays as typed, through REST and through PHP: it isn't HTML, so
+	 * what looks like a tag, an entity or an encoded character is just text.
+	 *
+	 * @dataProvider typed_text
+	 *
+	 * @param string $text Text typed.
+	 */
+	public function test_keeps_text_as_typed( string $text ): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => Roles::MEMBER ) ) );
+		$row_id = $this->create_page( 'Row', $this->database_id );
+
+		$response = $this->rest( 'POST', "/wp/v2/tinta-docs/{$row_id}", array( 'meta' => array( Values::META => array( 'notes' => $text ) ) ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $text, ( (array) $response->get_data()['meta'][ Values::META ] )['notes'] );
+		$this->assertSame( $text, Values::read( $row_id )['notes'] );
+
+		$this->assertNotWPError( Values::update( $row_id, array( 'notes' => null ) ) );
+		$this->assertNotWPError( Values::update( $row_id, array( 'notes' => $text ) ) );
+		$this->assertSame( $text, Values::read( $row_id )['notes'] );
+	}
+
+	/**
+	 * Text that isn't HTML, though it may look like it.
+	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public static function typed_text(): array {
+		return array(
+			'a placeholder'       => array( 'Videos/<channel>/<type>' ),
+			'less than'           => array( 'a < b, and b <3' ),
+			'markup'              => array( '<b>Ship</b> it <script>alert( 1 )</script>' ),
+			'an entity'           => array( 'Q&amp;A &lt;live&gt;' ),
+			'encoded characters'  => array( 'https://example.org/a%20b?c=%C3%A9' ),
+			'backslashes, quotes' => array( 'C:\\new "it\'s"' ),
+			'lines and spaces'    => array( "One  two\n\n\tthree" ),
+			'a joined emoji'      => array( '👨‍👩‍👧 family' ),
 		);
 	}
 

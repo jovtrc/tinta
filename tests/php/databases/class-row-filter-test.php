@@ -106,7 +106,7 @@ final class Row_Filter_Test extends WP_UnitTestCase {
 				'due'      => '2026-12-31T14:30',
 				'estimate' => 3,
 				'reviewed' => true,
-				'notes'    => 'Ask Ana',
+				'notes'    => 'Ask Ana <in%20person>',
 			)
 		);
 		$this->create_row(
@@ -169,10 +169,11 @@ final class Row_Filter_Test extends WP_UnitTestCase {
 			'a number at least'        => array( array( array( 'estimate', 'at_least', 3 ) ), array( 'Bravo' ) ),
 			'checked'                  => array( array( array( 'reviewed', 'is', 'true' ) ), array( 'Bravo' ) ),
 			'not checked'              => array( array( array( 'reviewed', 'is', false ) ), array( 'Alpha', 'Charlie', 'Delta' ) ),
-			'text'                     => array( array( array( 'notes', 'is', 'ask ana' ) ), array( 'Bravo' ) ),
+			'text'                     => array( array( array( 'notes', 'is', 'ask ana <in%20person>' ) ), array( 'Bravo' ) ),
+			'what looks like a tag'    => array( array( array( 'notes', 'contains', '<in%20' ) ), array( 'Bravo' ) ),
 			'text that is a number'    => array( array( array( 'notes', 'is', 42 ) ), array( 'Charlie' ) ),
 			'text far into a long one' => array( array( array( 'notes', 'contains', '100%' ) ), array( 'Alpha' ) ),
-			'a wildcard as it is'      => array( array( array( 'notes', 'contains', '%' ) ), array( 'Alpha' ) ),
+			'a wildcard as it is'      => array( array( array( 'notes', 'contains', '0%' ) ), array( 'Alpha' ) ),
 			'text without some text'   => array( array( array( 'notes', 'does_not_contain', 'ana' ) ), array( 'Alpha', 'Charlie', 'Delta' ) ),
 			'conditions nothing meets' => array( array( array( 'status', 'is', 'Done' ), array( 'reviewed', 'is', true ) ), array() ),
 		);

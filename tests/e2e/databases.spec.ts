@@ -393,10 +393,11 @@ test( 'keeps changes to a view until they are saved or reset', async ( {
 		[ { name: 'Notes', type: 'text' } ],
 		[
 			{ title: 'Fix the login', values: { notes: 'Ask Ana' } },
-			{ title: 'Write the docs', values: { notes: 'Ask the team' } },
+			{ title: 'Write the docs', values: { notes: 'Ask the <b>team' } },
 		]
 	);
 	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+	await expect( page.getByText( 'Ask the <b>team' ) ).toBeVisible();
 
 	const rows = page
 		.getByRole( 'table', { name: 'Pages in “Tasks”' } )

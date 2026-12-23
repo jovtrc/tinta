@@ -182,7 +182,7 @@ final class Views {
 	 */
 	private static function view( int $page_id, array $sent ): array|WP_Error {
 		$schema = Schema::get( $page_id );
-		$name   = mb_substr( sanitize_text_field( $sent['name'] ), 0, self::MAX_NAME );
+		$name   = mb_substr( Plain_Text::line( $sent['name'] ), 0, self::MAX_NAME );
 
 		if ( ! $schema ) {
 			return self::error( __( 'Only databases have views.', 'tinta' ) );

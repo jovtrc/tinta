@@ -8,6 +8,7 @@
 namespace Tinta\Tests\Databases;
 
 use Tinta\Databases\Schema;
+use Tinta\Databases\Values;
 use Tinta\Docs\Post_Type;
 use Tinta\Roles\Roles;
 use WP_Error;
@@ -125,6 +126,28 @@ final class Schema_Test extends WP_UnitTestCase {
 		);
 		$this->assertArrayNotHasKey( 'options', $schema['properties'][3] );
 		$this->assertSame( $schema, Schema::get( $page_id ) );
+	}
+
+	/**
+	 * Names stay as typed, on one line: they aren't HTML. A page's value finds
+	 * its option by that name.
+	 */
+	public function test_keeps_names_as_typed(): void {
+		$page_id = $this->create_page();
+		$schema  = $this->save(
+			$page_id,
+			array(
+				array(
+					'name'    => " Time\n <spent> ",
+					'type'    => 'select',
+					'options' => array( array( 'name' => '<1h' ), array( 'name' => 'R&D, 100%25 <b>' ) ),
+				),
+			)
+		);
+
+		$this->assertSame( 'Time <spent>', $schema['properties'][0]['name'] );
+		$this->assertSame( array( '<1h', 'R&D, 100%25 <b>' ), array_column( $schema['properties'][0]['options'], 'name' ) );
+		$this->assertSame( array( 'time_spent' => 1 ), Values::check( $page_id, array( 'time_spent' => '<1h' ) ) );
 	}
 
 	/**
