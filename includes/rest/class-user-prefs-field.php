@@ -7,6 +7,7 @@
 
 namespace Tinta\Rest;
 
+use Tinta\Databases\Views;
 use Tinta\Docs\Post_Type;
 use WP_Error;
 use WP_User;
@@ -15,8 +16,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * The `tinta_prefs` field on users: pinned and recent pages, expanded tree
- * branches, recently used emoji and fullscreen mode. One user option per site,
- * so each site of a network keeps its own. Users read and change only their own.
+ * branches, recently used emoji, the view last open on each database and
+ * fullscreen mode. One user option per site, so each site of a network keeps
+ * its own. Users read and change only their own.
  * Saving drops pages that are gone or in the trash from the page lists.
  */
 final class User_Prefs_Field {
@@ -32,6 +34,8 @@ final class User_Prefs_Field {
 		'expanded' => 500,
 		'emojis'   => 16,
 	);
+
+	private const MAX_VIEWS = 100;
 
 	/**
 	 * Settings that are on or off, and off by default.
@@ -78,6 +82,13 @@ final class User_Prefs_Field {
 							),
 							'maxItems' => self::LIMITS['emojis'],
 						),
+						'views'      => array(
+							'type'                 => 'object',
+							'additionalProperties' => array(
+								'type'    => 'string',
+								'pattern' => Views::ID_PATTERN,
+							),
+						),
 						'fullscreen' => array( 'type' => 'boolean' ),
 					),
 				),
@@ -89,7 +100,7 @@ final class User_Prefs_Field {
 	 * The current user's own preferences; nobody else's.
 	 *
 	 * @param array<string, mixed> $user User as prepared for the response.
-	 * @return array<string, array<int, int|string>|bool>|null
+	 * @return array<string, array<array-key, int|string>|bool>|null
 	 */
 	public function get_prefs( array $user ): ?array {
 		return get_current_user_id() === (int) $user['id'] ? self::read( (int) $user['id'] ) : null;
@@ -107,7 +118,7 @@ final class User_Prefs_Field {
 			return new WP_Error( 'rest_forbidden', __( 'Sorry, you can only change your own preferences.', 'tinta' ), array( 'status' => 403 ) );
 		}
 
-		$prefs = array_merge( self::read( $user->ID ), array_intersect_key( (array) $value, self::LIMITS + array_flip( self::FLAGS ) ) );
+		$prefs = array_merge( self::read( $user->ID ), array_intersect_key( (array) $value, self::LIMITS + array( 'views' => true ) + array_flip( self::FLAGS ) ) );
 		update_user_option( $user->ID, self::NAME, self::without_gone_pages( self::clean( $prefs ) ) );
 
 		return true;
@@ -117,7 +128,7 @@ final class User_Prefs_Field {
 	 * A user's preferences on the current site, every one present.
 	 *
 	 * @param int $user_id User ID.
-	 * @return array<string, array<int, int|string>|bool>
+	 * @return array<string, array<array-key, int|string>|bool>
 	 */
 	public static function read( int $user_id ): array {
 		$stored = get_user_option( self::NAME, $user_id );
@@ -128,8 +139,8 @@ final class User_Prefs_Field {
 	/**
 	 * Drops pages that are gone or in the trash from the page lists.
 	 *
-	 * @param array<string, array<int, int|string>|bool> $prefs Clean preferences.
-	 * @return array<string, array<int, int|string>|bool>
+	 * @param array<string, array<array-key, int|string>|bool> $prefs Clean preferences.
+	 * @return array<string, array<array-key, int|string>|bool>
 	 */
 	private static function without_gone_pages( array $prefs ): array {
 		global $wpdb;
@@ -164,10 +175,11 @@ final class User_Prefs_Field {
 	}
 
 	/**
-	 * Keeps known lists, unique values, within their limits, and known flags.
+	 * Keeps known lists, unique values, within their limits, the last views
+	 * chosen, and known flags.
 	 *
 	 * @param array<string, mixed> $prefs Raw preferences.
-	 * @return array<string, array<int, int|string>|bool>
+	 * @return array<string, array<array-key, int|string>|bool>
 	 */
 	private static function clean( array $prefs ): array {
 		$clean = array();
@@ -177,6 +189,8 @@ final class User_Prefs_Field {
 			$values         = 'emojis' === $list ? array_map( 'sanitize_text_field', $values ) : array_filter( array_map( 'absint', $values ) );
 			$clean[ $list ] = array_slice( array_values( array_unique( $values ) ), 0, $limit );
 		}
+
+		$clean['views'] = array_slice( array_filter( (array) ( $prefs['views'] ?? array() ), 'is_string' ), -self::MAX_VIEWS, null, true );
 
 		foreach ( self::FLAGS as $flag ) {
 			$clean[ $flag ] = (bool) ( $prefs[ $flag ] ?? false );

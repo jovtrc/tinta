@@ -10,11 +10,13 @@ import {
 	getPage,
 	setSetupDone,
 	sidebarLink,
+	TEST_PASSWORD,
 } from './utils';
 
 interface DatabaseMeta {
 	_tinta_database: { properties: Array< { id: string; name: string } > };
 	_tinta_values: Record< string, unknown >;
+	_tinta_views: Record< string, { name: string } >;
 }
 
 test.beforeEach( async ( { requestUtils } ) => {
@@ -288,4 +290,235 @@ test( 'drops a row moved out of its database', async ( {
 
 	await sidebarLink( page, 'Tasks' ).click();
 	await expect( rows ).toHaveText( [ 'Write the docs' ] );
+} );
+
+test( 'filters a database and saves the filters as a view', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[
+			{ name: 'Status', type: 'status' },
+			{ name: 'Due', type: 'date' },
+			{ name: 'Notes', type: 'text' },
+		],
+		[
+			{
+				title: 'Fix the login',
+				values: { status: 'Done', due: '2020-01-01' },
+			},
+			{
+				title: 'Write the docs',
+				values: { status: 'In progress', due: '2020-01-02' },
+			},
+			{ title: 'Plan the launch', values: { notes: 'Ask the team' } },
+		]
+	);
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+
+	const rows = page
+		.getByRole( 'table', { name: 'Pages in “Tasks”' } )
+		.getByRole( 'rowheader' );
+	const views = page.getByRole( 'group', { name: 'Views' } );
+	const addFilter = async ( property: string ) => {
+		await page
+			.getByRole( 'button', { name: 'Filter', exact: true } )
+			.click();
+		await page.getByRole( 'menuitem', { name: property } ).click();
+	};
+	await expect( rows ).toHaveCount( 3 );
+
+	await addFilter( 'Status' );
+	await expect( rows ).toHaveCount( 3 );
+	await page
+		.getByRole( 'combobox', { name: 'Status' } )
+		.selectOption( 'is_not' );
+	await page.getByRole( 'checkbox', { name: 'Done' } ).check();
+	await expect( rows ).toHaveText( [ 'Write the docs', 'Plan the launch' ] );
+	await page.keyboard.press( 'Escape' );
+
+	await addFilter( 'Due' );
+	await expect(
+		page.getByText( 'No pages match the filters.' )
+	).toBeVisible();
+	await page
+		.getByRole( 'combobox', { name: 'Due' } )
+		.selectOption( 'before' );
+	await expect( rows ).toHaveText( [ 'Write the docs' ] );
+	await page.keyboard.press( 'Escape' );
+
+	await views.getByRole( 'button', { name: 'New view' } ).click();
+	await page.getByRole( 'textbox', { name: 'Name' } ).fill( 'Late' );
+	await page.getByRole( 'button', { name: 'Create' } ).click();
+	await expect(
+		views.getByRole( 'button', { name: 'Late' } )
+	).toHaveAttribute( 'aria-current', 'true' );
+	await expect( page.getByRole( 'button', { name: 'Reset' } ) ).toBeHidden();
+
+	await views.getByRole( 'button', { name: 'All pages' } ).click();
+	await expect( rows ).toHaveCount( 3 );
+
+	await views.getByRole( 'button', { name: 'Late' } ).click();
+	const { meta } = await getPage( requestUtils, tasks );
+	const [ late ] = Object.keys(
+		( meta as unknown as DatabaseMeta )._tinta_views
+	);
+	await expect
+		.poll( async () => {
+			const user = await requestUtils.rest< {
+				tinta_prefs: { views: Record< number, string > };
+			} >( { path: '/wp/v2/users/me', params: { context: 'edit' } } );
+
+			return user.tinta_prefs.views[ tasks ];
+		} )
+		.toBe( late );
+	await page.reload();
+	await expect( rows ).toHaveText( [ 'Write the docs' ] );
+	await expect(
+		page.getByRole( 'list', { name: 'Filters' } ).getByRole( 'listitem' )
+	).toHaveText( [ 'Status is not Done', 'Due is before Today' ] );
+} );
+
+test( 'keeps changes to a view until they are saved or reset', async ( {
+	admin,
+	page,
+	requestUtils,
+} ) => {
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[ { name: 'Notes', type: 'text' } ],
+		[
+			{ title: 'Fix the login', values: { notes: 'Ask Ana' } },
+			{ title: 'Write the docs', values: { notes: 'Ask the team' } },
+		]
+	);
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+
+	const rows = page
+		.getByRole( 'table', { name: 'Pages in “Tasks”' } )
+		.getByRole( 'rowheader' );
+	const reset = page.getByRole( 'button', { name: 'Reset' } );
+	const chip = page.getByRole( 'button', {
+		name: 'Notes contains ana',
+		exact: true,
+	} );
+	await page.getByRole( 'button', { name: 'Filter', exact: true } ).click();
+	await page.getByRole( 'menuitem', { name: 'Notes' } ).click();
+	await page.getByRole( 'textbox', { name: 'Text' } ).fill( 'ana' );
+	await expect( rows ).toHaveText( [ 'Fix the login' ] );
+	await page.keyboard.press( 'Escape' );
+
+	await rows.getByRole( 'link', { name: 'Fix the login' } ).click();
+	await page
+		.getByRole( 'navigation', { name: 'Breadcrumbs' } )
+		.getByRole( 'link', { name: 'Tasks' } )
+		.click();
+	await expect( chip ).toBeVisible();
+	await expect( rows ).toHaveText( [ 'Fix the login' ] );
+
+	await reset.click();
+	await expect( chip ).toBeHidden();
+	await expect( rows ).toHaveCount( 2 );
+
+	const title = page.getByRole( 'columnheader', { name: 'Title' } );
+	await title.getByRole( 'button' ).click();
+	await title.getByRole( 'button' ).click();
+	await expect( rows ).toHaveText( [ 'Write the docs', 'Fix the login' ] );
+	await page.getByRole( 'button', { name: 'Save for everyone' } ).click();
+	await expect( reset ).toBeHidden();
+	await page.reload();
+	await expect( title ).toHaveAttribute( 'aria-sort', 'descending' );
+	await expect( rows ).toHaveText( [ 'Write the docs', 'Fix the login' ] );
+} );
+
+test( 'renames and deletes a view', async ( { admin, page, requestUtils } ) => {
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[],
+		[ { title: 'Fix the login' } ]
+	);
+	await requestUtils.rest( {
+		method: 'POST',
+		path: `/wp/v2/tinta-docs/${ tasks }`,
+		data: { meta: { _tinta_views: { v1: { name: 'Mine' } } } },
+	} );
+	await admin.visitAdminPage( 'admin.php', `page=tinta&doc=${ tasks }` );
+
+	const views = page.getByRole( 'group', { name: 'Views' } );
+	const options = views.getByRole( 'button', { name: 'View options' } );
+	await options.click();
+	await expect(
+		page.getByRole( 'menuitem', { name: 'Delete view' } )
+	).toBeHidden();
+	await page.keyboard.press( 'Escape' );
+
+	await views.getByRole( 'button', { name: 'Mine' } ).click();
+	await options.click();
+	await page.getByRole( 'menuitem', { name: 'Rename view' } ).click();
+	await page.getByRole( 'textbox', { name: 'Name' } ).fill( 'Ours' );
+	await page.getByRole( 'button', { name: 'Rename' } ).click();
+	const ours = views.getByRole( 'button', { name: 'Ours' } );
+	await expect( ours ).toHaveAttribute( 'aria-current', 'true' );
+
+	await options.click();
+	await page.getByRole( 'menuitem', { name: 'Delete view' } ).click();
+	await expect( ours ).toBeHidden();
+	await expect(
+		views.getByRole( 'button', { name: 'All pages' } )
+	).toHaveAttribute( 'aria-current', 'true' );
+	await page.getByRole( 'button', { name: 'Undo' } ).click();
+	await expect( ours ).toHaveAttribute( 'aria-current', 'true' );
+} );
+
+test( 'lets viewers filter without saving', async ( {
+	browser,
+	requestUtils,
+} ) => {
+	await requestUtils.deleteAllUsers();
+	await requestUtils.createUser( {
+		username: 'vera',
+		email: 'vera@example.com',
+		password: TEST_PASSWORD,
+		roles: [ 'tinta_viewer' ],
+	} );
+	const tasks = await createDatabase(
+		requestUtils,
+		'Tasks',
+		[ { name: 'Urgent', type: 'checkbox' } ],
+		[
+			{ title: 'Fix the login', values: { urgent: true } },
+			{ title: 'Write the docs' },
+		]
+	);
+	const context = await browser.newContext( {
+		baseURL: requestUtils.baseURL,
+	} );
+	await context.request.post( '/wp-login.php', {
+		failOnStatusCode: true,
+		form: { log: 'vera', pwd: TEST_PASSWORD },
+	} );
+	const page = await context.newPage();
+	await page.goto( `/wp-admin/admin.php?page=tinta&doc=${ tasks }` );
+
+	await page.getByRole( 'button', { name: 'Filter', exact: true } ).click();
+	await page.getByRole( 'menuitem', { name: 'Urgent' } ).click();
+
+	await expect(
+		page
+			.getByRole( 'table', { name: 'Pages in “Tasks”' } )
+			.getByRole( 'rowheader' )
+	).toHaveText( [ 'Fix the login' ] );
+	await expect( page.getByRole( 'button', { name: 'Reset' } ) ).toBeVisible();
+	await expect(
+		page.getByRole( 'button', { name: 'Save for everyone' } )
+	).toHaveCount( 0 );
+	await expect(
+		page.getByRole( 'button', { name: 'New view' } )
+	).toHaveCount( 0 );
+	await context.close();
 } );

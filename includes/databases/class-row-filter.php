@@ -19,7 +19,9 @@ defined( 'ABSPATH' ) || exit;
  * (`tinta_filter`, with the database alone in `parent`) and wherever PHP
  * queries rows. A filter is a list of conditions that all have to hold; one
  * with several values holds for any of them. Rows without a value match
- * `is_not`, as they aren't that value.
+ * `is_not`, as they aren't that value. People can be `me`, whoever asks, and
+ * dates can be relative (`Relative_Date`), so saved filters work for everyone
+ * and don't go out of date.
  *
  * The values come from the index, so a database the index is still filling
  * can't be filtered yet: rows would be missing without a word.
@@ -44,6 +46,11 @@ final class Row_Filter {
 		'checkbox'     => array( 'is' ),
 		'text'         => array( 'is', 'is_not', 'contains', 'does_not_contain', 'is_empty', 'is_not_empty' ),
 	);
+
+	/**
+	 * Whoever asks, in a filter on people.
+	 */
+	public const ME = 'me';
 
 	private const MAX_CONDITIONS = 20;
 
@@ -70,7 +77,7 @@ final class Row_Filter {
 	 * @return array<string, mixed>
 	 */
 	public static function schema(): array {
-		$types = array( 'string', 'number', 'boolean' );
+		$types = array( 'string', 'integer', 'number', 'boolean' );
 
 		return array(
 			'type'     => 'array',
@@ -92,7 +99,7 @@ final class Row_Filter {
 					'value'    => array(
 						'type'        => array( ...$types, 'array' ),
 						'items'       => array( 'type' => $types ),
-						'description' => __( 'What to compare with, or a list to match any of them: options by name or id, people by id, dates like 2026-12-31. Not needed for is_empty and is_not_empty.', 'tinta' ),
+						'description' => __( 'What to compare with, or a list to match any of them: options by name or id, people by id or “me”, dates like 2026-12-31 or today, yesterday, tomorrow, this_week, last_week, next_week, this_month, last_month and next_month. Not needed for is_empty and is_not_empty.', 'tinta' ),
 					),
 				),
 			),
@@ -172,19 +179,33 @@ final class Row_Filter {
 			return new WP_Error( 'tinta_index_not_ready', __( 'This database’s index is still being built. Try again in a minute.', 'tinta' ), array( 'status' => 503 ) );
 		}
 
-		$checked = array();
+		$checked = self::conditions( Schema::by_id( $schema ), $conditions );
 
-		foreach ( $conditions as $condition ) {
-			$condition = self::condition( Schema::by_id( $schema ), (array) $condition );
+		return is_wp_error( $checked ) ? $checked : array( self::PARAM => array( $database_id, $checked ) );
+	}
+
+	/**
+	 * Conditions checked against a database's properties, or what's wrong
+	 * with one of them.
+	 *
+	 * @param array<string, Property> $properties Properties by id.
+	 * @param array<array-key, mixed> $sent       Conditions, as in `schema()`.
+	 * @return list<Condition>|WP_Error
+	 */
+	public static function conditions( array $properties, array $sent ): array|WP_Error {
+		$conditions = array();
+
+		foreach ( $sent as $condition ) {
+			$condition = self::condition( $properties, (array) $condition );
 
 			if ( is_wp_error( $condition ) ) {
 				return $condition;
 			}
 
-			$checked[] = $condition;
+			$conditions[] = $condition;
 		}
 
-		return array( self::PARAM => array( $database_id, $checked ) );
+		return $conditions;
 	}
 
 	/**
@@ -265,9 +286,9 @@ final class Row_Filter {
 	}
 
 	/**
-	 * One value in the form its property keeps, null when it's empty. Ids and
-	 * checkboxes also come as text. People who left the workspace are fine:
-	 * rows may still name them.
+	 * One value in the form its property keeps, `me` or a relative date; null
+	 * when it's empty. Ids and checkboxes also come as text. People who left
+	 * the workspace are fine: rows may still name them.
 	 *
 	 * @param array $property Property.
 	 * @phpstan-param Property $property
@@ -285,7 +306,11 @@ final class Row_Filter {
 
 				return is_wp_error( $option ) && $id ? Values::canonical( $one, $id ) : $option;
 			case 'person':
-				return $id > 0 ? $id : Values::canonical( $property, $value, true );
+				$known = self::ME === $value ? $value : $id;
+
+				return $known ? $known : Values::canonical( $property, $value, true );
+			case 'date':
+				return in_array( $value, Relative_Date::NAMES, true ) ? $value : Values::canonical( $property, $value );
 			case 'checkbox':
 				return Values::canonical( $property, is_string( $value ) && rest_is_boolean( $value ) ? rest_sanitize_boolean( $value ) : $value );
 			case 'text':
@@ -344,10 +369,10 @@ final class Row_Filter {
 		}
 
 		if ( 'date' !== $type && 'number' !== $type ) {
-			return sprintf( 'value_int = %d', $value );
+			return sprintf( 'value_int = %d', self::ME === $value ? get_current_user_id() : $value );
 		}
 
-		list( $from, $to ) = array_map( 'wp_json_encode', 'date' === $type ? Values_Index::date_range( (string) $value ) : array( (float) $value, (float) $value ) );
+		list( $from, $to ) = array_map( 'wp_json_encode', 'date' === $type ? self::date_numbers( (string) $value ) : array( (float) $value, (float) $value ) );
 
 		return match ( $operator ) {
 			'before', 'less_than'     => "value_num < {$from}",
@@ -356,6 +381,18 @@ final class Row_Filter {
 			'on_or_after', 'at_least' => "value_num >= {$from}",
 			default                   => "value_num BETWEEN {$from} AND {$to}",
 		};
+	}
+
+	/**
+	 * The first and last numbers a date covers in the index.
+	 *
+	 * @param string $date Date, or a relative one.
+	 * @return array{0: float, 1: float}
+	 */
+	private static function date_numbers( string $date ): array {
+		list( $first, $last ) = in_array( $date, Relative_Date::NAMES, true ) ? Relative_Date::days( $date ) : array( $date, $date );
+
+		return array( Values_Index::date_range( $first )[0], Values_Index::date_range( $last )[1] );
 	}
 
 	/**

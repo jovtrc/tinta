@@ -1,15 +1,14 @@
 /**
  * A database page: its icon and title, its own properties when it's a row of
- * another database, the text it had before it was one, and a table of its
- * pages (the rows) with their properties. People who edit pages change the
- * icon and the properties, and add pages.
+ * another database, the text it had before it was one, and its pages (the
+ * rows) with their properties, as the open view shows them. People who edit
+ * pages change the icon and the properties, save views, and add pages.
  */
-import { Button, Dropdown } from '@wordpress/components';
+import { Button, Dropdown, Spinner } from '@wordpress/components';
 import { useDispatch, useSelect } from '@wordpress/data';
 import { RawHTML } from '@wordpress/element';
 import { decodeEntities } from '@wordpress/html-entities';
 import { __ } from '@wordpress/i18n';
-import { plus } from '@wordpress/icons';
 import { store as noticesStore } from '@wordpress/notices';
 
 import { config } from '../app/config';
@@ -26,7 +25,10 @@ import { LoadingPage } from '../editor/page-message';
 import { ICON_META } from '../editor/page-header';
 import { DatabaseTable } from './database-table';
 import { SavedRowFields } from './row-fields';
+import type { Property } from './schema';
 import { useContent, useDefinition } from './use-definition';
+import { useView } from './use-view';
+import { ViewBar } from './view-bar';
 
 /**
  * Renders the database page.
@@ -42,7 +44,6 @@ export function DatabaseView( { pageId }: { pageId: number } ) {
 	const definition = useDefinition( pageId );
 	const content = useContent( pageId );
 	const { openDialog } = useDispatch( uiStore );
-	const createPage = useCreatePage( navigateTo );
 
 	if ( ! page ) {
 		return <LoadingPage />;
@@ -93,30 +94,56 @@ export function DatabaseView( { pageId }: { pageId: number } ) {
 							) }
 						</p>
 					) }
-					<div className="tinta-database__toolbar">
-						<h2 className="tinta-database__heading">
-							{ __( 'Pages', 'tinta' ) }
-						</h2>
-						{ config.canCreate && (
-							<Button
-								size="compact"
-								variant="secondary"
-								icon={ plus }
-								onClick={ () => createPage( pageId ) }
-							>
-								{ __( 'New page', 'tinta' ) }
-							</Button>
-						) }
-					</div>
-					<DatabaseTable
-						key={ pageId }
-						pageId={ pageId }
-						title={ title }
-						properties={ definition?.properties ?? [] }
-					/>
+					{ definition ? (
+						<DatabasePages
+							key={ pageId }
+							pageId={ pageId }
+							title={ title }
+							properties={ definition.properties }
+						/>
+					) : (
+						<Spinner />
+					) }
 				</div>
 			</div>
 		</div>
+	);
+}
+
+/**
+ * The database's pages, as the open view shows them.
+ *
+ * @param props            Props.
+ * @param props.pageId     Database page ID.
+ * @param props.title      Database title.
+ * @param props.properties The database's properties.
+ */
+function DatabasePages( {
+	pageId,
+	title,
+	properties,
+}: {
+	pageId: number;
+	title: string;
+	properties: Property[];
+} ) {
+	const current = useView( pageId, properties );
+	const createPage = useCreatePage( navigateTo );
+
+	return (
+		<>
+			<ViewBar
+				current={ current }
+				properties={ properties }
+				onNewPage={ () => createPage( pageId ) }
+			/>
+			<DatabaseTable
+				pageId={ pageId }
+				title={ title }
+				properties={ properties }
+				current={ current }
+			/>
+		</>
 	);
 }
 

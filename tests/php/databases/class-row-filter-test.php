@@ -179,6 +179,38 @@ final class Row_Filter_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * "Me" is whoever asks, so one filter works for everyone.
+	 */
+	public function test_filters_by_me(): void {
+		foreach ( array(
+			'Ana'  => array( 'Alpha', 'Bravo' ),
+			'Zeca' => array( 'Bravo' ),
+		) as $name => $titles ) {
+			wp_set_current_user( $this->people[ $name ] );
+
+			$response = $this->request( array( 'tinta_filter' => array( self::condition( 'owner', 'is', 'me' ) ) ) );
+			$this->assertSame( $titles, $this->titles( $response ) );
+		}
+	}
+
+	/**
+	 * Relative dates count from today, on the site's calendar.
+	 */
+	public function test_filters_by_relative_dates(): void {
+		update_option( 'timezone_string', 'Pacific/Auckland' );
+		$rows = array_column( $this->request()->get_data(), 'id' );
+		$day  = static fn( string $offset ): string => current_datetime()->modify( $offset )->format( 'Y-m-d' );
+		Values::update( $rows[0], array( 'due' => $day( '-1 day' ) ) );
+		Values::update( $rows[1], array( 'due' => $day( 'today' ) . 'T23:30' ) );
+		Values::update( $rows[2], array( 'due' => $day( '+40 days' ) ) );
+
+		$this->assertSame( array( 'Bravo' ), $this->titles( $this->rows( array( 'due', 'is', 'today' ) ) ) );
+		$this->assertSame( array( 'Alpha' ), $this->titles( $this->rows( array( 'due', 'before', 'today' ) ) ) );
+		$this->assertSame( array( 'Charlie' ), $this->titles( $this->rows( array( 'due', 'after', 'next_week' ) ) ) );
+		$this->assertSame( array( 'Alpha', 'Bravo' ), $this->titles( $this->rows( array( 'due', 'on_or_before', 'this_week' ) ) ) );
+	}
+
+	/**
 	 * A filter goes with a sort, a page at a time.
 	 */
 	public function test_filters_and_sorts(): void {
@@ -235,7 +267,7 @@ final class Row_Filter_Test extends WP_UnitTestCase {
 			'one unknown in a list' => array( self::condition( 'tags', 'is', array( 'API', 'UI' ) ), 'Urgent, Docs, API' ),
 			'operator of another'   => array( self::condition( 'status', 'before', 'Done' ), 'is, is_not, is_empty, is_not_empty' ),
 			'unknown operator'      => array( self::condition( 'status', 'like', 'Done' ), 'operator' ),
-			'text in a date'        => array( self::condition( 'due', 'before', 'tomorrow' ), '2026-12-31' ),
+			'text in a date'        => array( self::condition( 'due', 'before', 'soon' ), '2026-12-31' ),
 			'text in a number'      => array( self::condition( 'estimate', 'is', 'lots' ), 'a number' ),
 			'a name for a person'   => array( self::condition( 'owner', 'is', 'Maria' ), 'IDs of people' ),
 			'text in a checkbox'    => array( self::condition( 'reviewed', 'is', 'maybe' ), 'true or false' ),

@@ -11,6 +11,7 @@ export interface Prefs {
 	recent: number[];
 	expanded: number[];
 	emojis: string[];
+	views: Record< number, string >;
 	fullscreen: boolean;
 }
 
@@ -19,6 +20,7 @@ const EMPTY: Prefs = {
 	recent: [],
 	expanded: [],
 	emojis: [],
+	views: {},
 	fullscreen: false,
 };
 
@@ -191,6 +193,22 @@ const actions = {
 					expanded: next.slice( -LIMITS.expanded ),
 				} );
 			}
+		},
+
+	/**
+	 * Notes the view last open on a database, so it opens there next time.
+	 *
+	 * @param databaseId Database page ID.
+	 * @param viewId     View ID.
+	 */
+	openView:
+		( databaseId: number, viewId: string ) =>
+		async ( { dispatch, resolveSelect }: ThunkArgs ) => {
+			const { views } = await resolveSelect.getPrefs();
+			dispatch.updatePrefs(
+				{ views: { ...views, [ databaseId ]: viewId } },
+				RECENT_DELAY
+			);
 		},
 
 	/**

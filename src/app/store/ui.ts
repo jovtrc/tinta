@@ -1,10 +1,12 @@
 /**
  * `tinta/ui` store: the open workspace dialog, the page menu opened with a
  * right click, whether the sidebar shows (hidden on wide screens, open as a
- * drawer on small ones), and the page just created, whose title gets focus.
+ * drawer on small ones), the page just created, whose title gets focus, and
+ * the unsaved changes to databases' views.
  */
 import { createReduxStore, register } from '@wordpress/data';
 
+import type { View } from '../../databases/views';
 import type { PageList } from '../sidebar/use-order-moves';
 
 export type DialogName =
@@ -31,12 +33,21 @@ export interface ContextMenu {
 	list: PageList;
 }
 
+/**
+ * What's different on screen from a saved view, and the page of rows.
+ */
+export interface ViewDraft {
+	changes: Partial< View >;
+	page: number;
+}
+
 interface State {
 	dialog: Dialog | null;
 	contextMenu: ContextMenu | null;
 	isSidebarHidden: boolean;
 	isDrawerOpen: boolean;
 	newPageId: number;
+	viewDrafts: Record< string, ViewDraft | null >;
 }
 
 type Action =
@@ -44,7 +55,8 @@ type Action =
 	| { type: 'OPEN_CONTEXT_MENU'; contextMenu: ContextMenu | null }
 	| { type: 'SET_SIDEBAR_HIDDEN'; isHidden: boolean }
 	| { type: 'SET_DRAWER_OPEN'; isOpen: boolean }
-	| { type: 'SET_NEW_PAGE'; pageId: number };
+	| { type: 'SET_NEW_PAGE'; pageId: number }
+	| { type: 'SET_VIEW_DRAFT'; key: string; draft: ViewDraft | null };
 
 const actions = {
 	/**
@@ -102,6 +114,18 @@ const actions = {
 		type: 'SET_NEW_PAGE',
 		pageId,
 	} ),
+
+	/**
+	 * Keeps the unsaved changes to a view, or drops them with null.
+	 *
+	 * @param key   Database and view.
+	 * @param draft Changes.
+	 */
+	setViewDraft: ( key: string, draft: ViewDraft | null ): Action => ( {
+		type: 'SET_VIEW_DRAFT',
+		key,
+		draft,
+	} ),
 };
 
 /**
@@ -117,6 +141,7 @@ function reducer(
 		isSidebarHidden: false,
 		isDrawerOpen: false,
 		newPageId: 0,
+		viewDrafts: {},
 	},
 	action: Action
 ): State {
@@ -131,6 +156,14 @@ function reducer(
 			return { ...state, isDrawerOpen: action.isOpen };
 		case 'SET_NEW_PAGE':
 			return { ...state, newPageId: action.pageId };
+		case 'SET_VIEW_DRAFT':
+			return {
+				...state,
+				viewDrafts: {
+					...state.viewDrafts,
+					[ action.key ]: action.draft,
+				},
+			};
 	}
 
 	return state;
@@ -142,6 +175,8 @@ const selectors = {
 	isSidebarHidden: ( state: State ) => state.isSidebarHidden,
 	isDrawerOpen: ( state: State ) => state.isDrawerOpen,
 	getNewPageId: ( state: State ) => state.newPageId,
+	getViewDraft: ( state: State, key: string ) =>
+		state.viewDrafts[ key ] ?? null,
 };
 
 export const store = createReduxStore( 'tinta/ui', {

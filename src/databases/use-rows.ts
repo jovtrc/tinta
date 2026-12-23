@@ -1,30 +1,16 @@
 /**
- * A database's rows, a page at a time and sorted by the server: core's
- * `wp/v2/tinta-docs`, with Tinta's `tinta_sort` for properties. core-data
- * keeps them, so a change saved anywhere in the workspace shows here.
+ * A database's rows, a page at a time, filtered and sorted by the server:
+ * core's `wp/v2/tinta-docs`, with Tinta's `tinta_filter` and `tinta_sort`
+ * for properties. core-data keeps them, so a change saved anywhere in the
+ * workspace shows here.
  */
 import { useEntityRecords } from '@wordpress/core-data';
 import { useEffect, useState } from '@wordpress/element';
 
 import { config, POST_TYPE } from '../app/config';
+import { complete, TITLE, type View } from './views';
 
 export const ROWS_PER_PAGE = 50;
-
-/**
- * Sorts by the page's title rather than by a property.
- */
-export const TITLE = 'title';
-
-/**
- * What the rows sort by: `TITLE`, `property:` and its id, or nothing for the
- * order the pages have in the tree.
- */
-export interface Sort {
-	by: string;
-	order: 'asc' | 'desc';
-}
-
-export const TREE_ORDER: Sort = { by: '', order: 'asc' };
 
 export interface Row {
 	id: number;
@@ -38,31 +24,21 @@ interface Rows {
 }
 
 /**
- * What to sort by for a property. Prefixed, since a property's id can be
- * "title" too.
- *
- * @param id Property id.
- */
-export function byProperty( id: string ): string {
-	return `property:${ id }`;
-}
-
-/**
  * The rows and how many there are in all; null until they first load. While
- * another page or order loads, the last rows stay.
+ * another page, order or filter loads, the last rows stay.
  *
- * @param databaseId Database page ID.
- * @param sort       Order.
- * @param page       Page of rows, from 1.
+ * @param databaseId   Database page ID.
+ * @param view         View.
+ * @param view.filters Conditions the rows meet.
+ * @param view.sort    Order.
+ * @param page         Page of rows, from 1.
  */
 export function useRows(
 	databaseId: number,
-	sort: Sort,
+	{ filters, sort }: Pick< View, 'filters' | 'sort' >,
 	page: number
 ): { shown: Rows | null; isLoading: boolean; hasFailed: boolean } {
-	const property = sort.by.startsWith( byProperty( '' ) )
-		? sort.by.slice( byProperty( '' ).length )
-		: undefined;
+	const conditions = complete( filters );
 	const { records, totalItems, hasResolved } = useEntityRecords< Row >(
 		'postType',
 		POST_TYPE,
@@ -71,10 +47,11 @@ export function useRows(
 			status: 'private',
 			page,
 			per_page: ROWS_PER_PAGE,
-			orderby: sort.by === TITLE ? 'title' : 'menu_order',
-			order: sort.order,
+			orderby: sort?.by === TITLE ? 'title' : 'menu_order',
+			order: sort?.order ?? 'asc',
 			_fields: 'id,title,meta',
-			...( property && { tinta_sort: property } ),
+			...( sort && sort.by !== TITLE && { tinta_sort: sort.by } ),
+			...( conditions.length && { tinta_filter: conditions } ),
 			...( ! config.canCreate && { context: 'view' } ),
 		}
 	);

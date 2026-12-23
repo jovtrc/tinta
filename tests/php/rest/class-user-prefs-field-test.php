@@ -88,6 +88,20 @@ final class User_Prefs_Field_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Keeps the view last open on each database, the latest hundred.
+	 */
+	public function test_saves_the_last_views(): void {
+		$views = array_fill_keys( range( 1, 101 ), 'default' );
+		$this->update( array( 'views' => $views ) );
+		$this->update( array( 'views' => array( 5 => 'v1a2b' ) + $views ) );
+
+		$saved = \Tinta\Rest\User_Prefs_Field::read( $this->user_id )['views'];
+		$this->assertCount( 100, $saved );
+		$this->assertArrayHasKey( 101, $saved );
+		$this->assertSame( 'default', $saved[7] );
+	}
+
+	/**
 	 * Nobody reads or changes someone else's preferences.
 	 */
 	public function test_other_users_preferences_stay_private(): void {

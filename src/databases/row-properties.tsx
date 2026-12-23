@@ -539,7 +539,7 @@ export function valueText(
  *
  * @param value Date.
  */
-function localDate( value: string ): Date {
+export function localDate( value: string ): Date {
 	const [ year, month, day, hour, minute ] = value
 		.split( /[-T:]/ )
 		.map( Number );

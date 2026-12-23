@@ -116,7 +116,16 @@ test.describe( 'Accessibility', () => {
 			page.getByRole( 'columnheader', { name: 'Due' } )
 		).toHaveAttribute( 'aria-sort', 'ascending' );
 
-		await expectAccessible( page, [ WORKSPACE ] );
+		await page
+			.getByRole( 'button', { name: 'Filter', exact: true } )
+			.click();
+		await page.getByRole( 'menuitem', { name: 'Status' } ).click();
+		await page.getByRole( 'checkbox', { name: 'Done' } ).check();
+		await expect(
+			page.getByRole( 'button', { name: 'Save for everyone' } )
+		).toBeVisible();
+
+		await expectAccessible( page, [ WORKSPACE, POPOVER ] );
 	} );
 
 	test( 'the page menu and its dialogs', async ( {
