@@ -281,6 +281,22 @@ final class Abilities_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An excerpt keeps what looks like a tag in a page's text, and is only cut
+	 * when the text is longer than it.
+	 */
+	public function test_excerpts_keep_text_that_looks_like_a_tag(): void {
+		$this->sign_in( Roles::MEMBER );
+		$this->create( 'Folders', 0, '', 'Videos go to `Videos/<channel>/<type>` when 1 < 2 & 3' );
+		$this->create( 'Long', 0, '', str_repeat( 'é`<b>` ', 60 ) );
+
+		$pages    = $this->run_ability( 'find-pages', array( 'order_by' => 'title' ) )['pages'];
+		$excerpts = array_column( $pages, 'excerpt', 'title' );
+
+		$this->assertSame( 'Videos go to Videos/<channel>/<type> when 1 < 2 & 3', $excerpts['Folders'] );
+		$this->assertSame( trim( str_repeat( 'é<b> ', 48 ) ) . '…', $excerpts['Long'] );
+	}
+
+	/**
 	 * Describing what's found takes the same queries for five pages as for twenty.
 	 */
 	public function test_finds_pages_without_a_query_per_page(): void {

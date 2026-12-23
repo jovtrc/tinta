@@ -143,7 +143,9 @@ final class Page_Data {
 	}
 
 	/**
-	 * Part of a page's text, around what was searched.
+	 * Part of a page's text, around what was searched. The text has no markup
+	 * left, so core's `wp_html_excerpt()` doesn't fit it: it would take
+	 * `<channel>` for a tag.
 	 *
 	 * @param int    $page_id Page ID.
 	 * @param string $search  Text searched, or an empty string.
@@ -152,8 +154,10 @@ final class Page_Data {
 		$text  = Search_Index::plain_text( (string) get_post_field( 'post_content', $page_id, 'raw' ) );
 		$term  = preg_quote( trim( $search, " \"\n" ), '/' );
 		$start = $term && preg_match( "/(?:^|(?<=\\s)).{0,60}{$term}/iu", $text, $found, PREG_OFFSET_CAPTURE ) ? (int) $found[0][1] : 0;
+		$text  = substr( $text, $start );
+		$part  = mb_substr( $text, 0, self::EXCERPT_LENGTH );
 
-		return ( $start ? '…' : '' ) . wp_html_excerpt( substr( $text, $start ), self::EXCERPT_LENGTH, '…' );
+		return ( $start ? '…' : '' ) . ( $part === $text ? $text : rtrim( $part ) . '…' );
 	}
 
 	/**
